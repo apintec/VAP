@@ -1,0 +1,31 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.14.36109.1 d17.14
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VAP_TEST", "VAP_TEST\VAP_TEST.csproj", "{8457CF33-C2EB-4A9C-B711-8108D8D64148}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Vap.Algo.Badt.Fi", "Vap.Algo.Badt.Fi\Vap.Algo.Badt.Fi.csproj", "{D74A4561-06AE-4491-83CE-D1B4E2DB89B2}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{8457CF33-C2EB-4A9C-B711-8108D8D64148}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8457CF33-C2EB-4A9C-B711-8108D8D64148}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8457CF33-C2EB-4A9C-B711-8108D8D64148}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8457CF33-C2EB-4A9C-B711-8108D8D64148}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D74A4561-06AE-4491-83CE-D1B4E2DB89B2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D74A4561-06AE-4491-83CE-D1B4E2DB89B2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D74A4561-06AE-4491-83CE-D1B4E2DB89B2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D74A4561-06AE-4491-83CE-D1B4E2DB89B2}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {6EFF8BC7-92D7-4508-BD5E-69B081AA59C8}
+	EndGlobalSection
+EndGlobal
