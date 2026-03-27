@@ -43,7 +43,13 @@ public sealed class EngineRuntimeManager
 
     // ── 运行模式 ──────────────────────────────────────────────────
 
-    private EngineRunMode _runMode = EngineRunMode.Auto;
+    // volatile 保证多线程可见性（OnImageData 可能在消息总线线程上并发调用）
+    private volatile int _runModeInt = (int)EngineRunMode.Auto;
+    private EngineRunMode _runMode
+    {
+        get => (EngineRunMode)_runModeInt;
+        set => System.Threading.Volatile.Write(ref _runModeInt, (int)value);
+    }
 
     /// <summary>当前运行模式</summary>
     public EngineRunMode RunMode => _runMode;
@@ -201,11 +207,16 @@ public sealed class EngineRuntimeManager
                 break;
 
             case EngineRunMode.Single:
+                // 原子地"领取"本次单次执行机会：若已被其他线程先行处理则跳过
+                if (System.Threading.Interlocked.CompareExchange(
+                        ref _runModeInt,
+                        (int)EngineRunMode.Auto,
+                        (int)EngineRunMode.Single) != (int)EngineRunMode.Single)
+                    break;
                 // 处理本次图像后立即停止
                 foreach (var (rt, view) in matched)
                     rt.ProcessView(view, msg.Image);
                 StopAll();
-                _runMode = EngineRunMode.Auto;
                 SingleRunCompleted?.Invoke(this, EventArgs.Empty);
                 break;
 
