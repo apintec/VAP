@@ -18,10 +18,12 @@
         <CommandBinding Command="{x:Static local:AppCommands.SaveSolution}"  Executed="OnSaveSolution"   CanExecute="CanSave"/>
         <CommandBinding Command="{x:Static local:AppCommands.SaveSolutionAs}" Executed="OnSaveAs"         CanExecute="CanSaveAs"/>
         <CommandBinding Command="{x:Static local:AppCommands.AutoRun}"       Executed="OnAutoRun"        CanExecute="CanRun"/>
-        <CommandBinding Command="{x:Static local:AppCommands.DebugMode}"     Executed="OnDebugMode"      CanExecute="CanRun"/>
-        <CommandBinding Command="{x:Static local:AppCommands.Pause}"         Executed="OnPause"          CanExecute="CanPause"/>
-        <CommandBinding Command="{x:Static local:AppCommands.Stop}"          Executed="OnStop"           CanExecute="CanStop"/>
-        <CommandBinding Command="{x:Static local:AppCommands.About}"         Executed="OnAbout"/>
+        <CommandBinding Command="{x:Static local:AppCommands.SingleRun}"    Executed="OnSingleRun"      CanExecute="CanRun"/>
+        <CommandBinding Command="{x:Static local:AppCommands.DebugMode}"    Executed="OnDebugMode"      CanExecute="CanRun"/>
+        <CommandBinding Command="{x:Static local:AppCommands.StepForward}"  Executed="OnStepForward"    CanExecute="CanStep"/>
+        <CommandBinding Command="{x:Static local:AppCommands.Pause}"        Executed="OnPause"          CanExecute="CanPause"/>
+        <CommandBinding Command="{x:Static local:AppCommands.Stop}"         Executed="OnStop"           CanExecute="CanStop"/>
+        <CommandBinding Command="{x:Static local:AppCommands.About}"        Executed="OnAbout"/>
     </Window.CommandBindings>
 
     <Window.InputBindings>
@@ -29,7 +31,9 @@
         <KeyBinding Command="{x:Static local:AppCommands.OpenSolution}" Key="O" Modifiers="Ctrl"/>
         <KeyBinding Command="{x:Static local:AppCommands.SaveSolution}" Key="S" Modifiers="Ctrl"/>
         <KeyBinding Command="{x:Static local:AppCommands.AutoRun}"      Key="F5"/>
+        <KeyBinding Command="{x:Static local:AppCommands.SingleRun}"    Key="F4"/>
         <KeyBinding Command="{x:Static local:AppCommands.DebugMode}"    Key="F6"/>
+        <KeyBinding Command="{x:Static local:AppCommands.StepForward}"  Key="F10"/>
         <KeyBinding Command="{x:Static local:AppCommands.Pause}"        Key="F7"/>
         <KeyBinding Command="{x:Static local:AppCommands.Stop}"         Key="F8"/>
     </Window.InputBindings>
@@ -83,9 +87,15 @@
                 <MenuItem Header="自动运行(_A)"
                           Command="{x:Static local:AppCommands.AutoRun}"
                           InputGestureText="F5"/>
+                <MenuItem Header="单次执行(_O)"
+                          Command="{x:Static local:AppCommands.SingleRun}"
+                          InputGestureText="F4"/>
                 <MenuItem Header="调试模式(_D)"
                           Command="{x:Static local:AppCommands.DebugMode}"
                           InputGestureText="F6"/>
+                <MenuItem Header="单步执行(_T)"
+                          Command="{x:Static local:AppCommands.StepForward}"
+                          InputGestureText="F10"/>
                 <Separator/>
                 <MenuItem Header="暂停(_P)"
                           Command="{x:Static local:AppCommands.Pause}"
@@ -130,10 +140,16 @@
                         ToolTip="打开解决方案 (Ctrl+O)" Content="打开"/>
                 <Separator/>
                 <Button Command="{x:Static local:AppCommands.AutoRun}"
-                        ToolTip="自动运行 (F5)" Content="▶ 运行"
+                        ToolTip="自动运行 — 连续采集检测 (F5)" Content="▶ 自动"
                         Foreground="Green"/>
+                <Button Command="{x:Static local:AppCommands.SingleRun}"
+                        ToolTip="单次执行 — 执行一次后停止 (F4)" Content="▷ 单次"
+                        Foreground="#FF00CC88"/>
                 <Button Command="{x:Static local:AppCommands.DebugMode}"
-                        ToolTip="调试模式 (F6)" Content="⚙ 调试"/>
+                        ToolTip="调试模式 — 进入单步调试 (F6)" Content="⚙ 调试"/>
+                <Button Command="{x:Static local:AppCommands.StepForward}"
+                        ToolTip="单步执行 — 调试模式下执行下一帧 (F10)" Content="⏭ 单步"
+                        Foreground="#FFE5C07B"/>
                 <Button Command="{x:Static local:AppCommands.Pause}"
                         ToolTip="暂停 (F7)" Content="⏸ 暂停"
                         Foreground="DarkOrange"/>
@@ -540,6 +556,16 @@
                         <TabItem Header="属性">
                             <ContentControl x:Name="PropertiesContent"
                                             Background="#FF1E1E1E"/>
+                        </TabItem>
+
+                        <!-- Tab 6: 引擎配置 (index 5) -->
+                        <TabItem Header="引擎配置">
+                            <panels:EngineSetupPanel x:Name="EngineSetupPanel"/>
+                        </TabItem>
+
+                        <!-- Tab 7: 调试 (index 6) -->
+                        <TabItem Header="调试">
+                            <panels:DebugPanel x:Name="DebugPanel"/>
                         </TabItem>
 
                     </TabControl>

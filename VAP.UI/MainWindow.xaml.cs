@@ -5,6 +5,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Microsoft.Win32;
+using VAP.Algorithm;
 using VAP.Core.Camera;
 using VAP.Core.Config;
 using VAP.Core.Imaging;
@@ -38,13 +39,15 @@ namespace VAP.UI
         private readonly AppSettingsManager       _appSettings;
         private readonly CameraManager            _camera;
         private readonly EngineRuntimeManager     _engineMgr;
+        private readonly AlgorithmFactory         _algoFactory;
 
         private readonly EngineConfigPanel _enginePanel = new();
         private readonly ViewConfigPanel   _viewPanel   = new();
 
         public MainWindow(IMessageBus bus, SolutionManager solution,
                           RecentProjectsManager recent, AppSettingsManager appSettings,
-                          CameraManager camera, EngineRuntimeManager engineMgr)
+                          CameraManager camera, EngineRuntimeManager engineMgr,
+                          AlgorithmFactory algoFactory)
         {
             InitializeComponent();
 
@@ -54,9 +57,19 @@ namespace VAP.UI
             _appSettings = appSettings;
             _camera      = camera;
             _engineMgr   = engineMgr;
+            _algoFactory = algoFactory;
 
             _enginePanel.Changed += (_, _) => _solution.MarkDirty();
             _viewPanel.Changed   += (_, _) => _solution.MarkDirty();
+
+            // 引擎配置面板
+            EngineSetupPanel.Changed         += (_, _) => _solution.MarkDirty();
+            EngineSetupPanel.StructureChanged += OnEngineSetupStructureChanged;
+
+            // 调试 / 单次事件
+            _engineMgr.DebugQueueChanged  += OnDebugQueueChanged;
+            _engineMgr.SingleRunCompleted += OnSingleRunCompleted;
+            _engineMgr.ViewInspected      += OnViewInspectedDebug;
             SolutionTree.SelectedItemChanged += OnTreeSelectionChanged;
 
             // 加载应用设置（窗口位置、面板布局等）
@@ -274,7 +287,26 @@ namespace VAP.UI
             {
                 UpdateTitle();
                 RefreshSolutionTree(solution);
+                RefreshEngineSetupPanel(solution);
             });
+        }
+
+        /// <summary>重新加载引擎配置面板</summary>
+        private void RefreshEngineSetupPanel(SolutionFile? solution)
+        {
+            if (solution is null) return;
+            EngineSetupPanel.Load(
+                solution.Engines,
+                _cameraInfos,
+                _algoFactory.AvailableAlgorithms);
+        }
+
+        /// <summary>引擎配置面板结构变更（增删引擎/画面/算法）</summary>
+        private void OnEngineSetupStructureChanged(object? sender, EventArgs e)
+        {
+            _solution.MarkDirty();
+            RefreshSolutionTree(_solution.Current);
+            _engineMgr.RebuildRuntimes();
         }
 
         private void OnSolutionModified(object? sender, EventArgs e)
@@ -838,26 +870,59 @@ namespace VAP.UI
             => e.CanExecute = _runState == RunState.Stopped || _runState == RunState.Paused;
 
         private void CanPause(object sender, CanExecuteRoutedEventArgs e)
-            => e.CanExecute = _runState == RunState.Running || _runState == RunState.Debug;
+            => e.CanExecute = _runState == RunState.Running
+                           || _runState == RunState.Single
+                           || _runState == RunState.Debug;
 
         private void CanStop(object sender, CanExecuteRoutedEventArgs e)
             => e.CanExecute = _runState != RunState.Stopped;
 
+        private void CanStep(object sender, CanExecuteRoutedEventArgs e)
+            => e.CanExecute = _runState == RunState.Debug;
+
+        // ── 自动模式 ──────────────────────────────────────────────
+
         private void OnAutoRun(object sender, ExecutedRoutedEventArgs e)
         {
             _runState = RunState.Running;
-            _engineMgr.StartAll();
+            _engineMgr.StartAll(EngineRunMode.Auto);
             UpdateRunState(RunStateKind.Started);
+            DebugPanel.SetMode("自动模式");
             AddLog("自动运行启动");
         }
+
+        // ── 单次模式 ──────────────────────────────────────────────
+
+        private void OnSingleRun(object sender, ExecutedRoutedEventArgs e)
+        {
+            _runState = RunState.Single;
+            _engineMgr.RunOnce();
+            UpdateRunState(RunStateKind.SingleRun);
+            DebugPanel.SetMode("单次模式");
+            AddLog("单次执行启动");
+        }
+
+        // ── 调试模式 ──────────────────────────────────────────────
 
         private void OnDebugMode(object sender, ExecutedRoutedEventArgs e)
         {
             _runState = RunState.Debug;
-            _engineMgr.StartAll();
+            _engineMgr.StartAll(EngineRunMode.Debug);
             UpdateRunState(RunStateKind.DebugMode);
-            AddLog("进入调试模式");
+            DebugPanel.Reset();
+            DebugPanel.SetMode("调试模式");
+            // 切换到调试 Tab
+            RightTabControl.SelectedIndex = 6;
+            AddLog("进入调试模式 — 按 F10 单步执行");
         }
+
+        private void OnStepForward(object sender, ExecutedRoutedEventArgs e)
+        {
+            if (!_engineMgr.StepForward())
+                AddLog("调试队列为空，请等待相机采集图像");
+        }
+
+        // ── 暂停 / 停止 ───────────────────────────────────────────
 
         private void OnPause(object sender, ExecutedRoutedEventArgs e)
         {
@@ -872,6 +937,8 @@ namespace VAP.UI
             _runState = RunState.Stopped;
             _engineMgr.StopAll();
             UpdateRunState(RunStateKind.Stopped);
+            DebugPanel.Reset();
+            DebugPanel.SetMode("—");
             await _camera.StopContinuousAsync();
             AddLog("已停止");
         }
@@ -927,6 +994,7 @@ namespace VAP.UI
                 CameraSelector.SelectedIndex = 0;
 
             UpdateCameraStatus();
+            RefreshEngineSetupPanel(_solution.Current);
         }
 
         private void OnCameraSelectorChanged(object sender, SelectionChangedEventArgs e)
@@ -1240,15 +1308,45 @@ namespace VAP.UI
             {
                 var (text, color) = msg.State switch
                 {
-                    RunStateKind.Started   => ("▶ 运行中", System.Windows.Media.Brushes.Green),
-                    RunStateKind.DebugMode => ("⚙ 调试中", System.Windows.Media.Brushes.DarkOrange),
-                    RunStateKind.Paused    => ("⏸ 已暂停", System.Windows.Media.Brushes.DarkOrange),
-                    _                      => ("■ 停止",   System.Windows.Media.Brushes.Red),
+                    RunStateKind.Started   => ("▶ 运行中",  System.Windows.Media.Brushes.Green),
+                    RunStateKind.SingleRun => ("▷ 单次执行", new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x00, 0xCC, 0x88))),
+                    RunStateKind.DebugMode => ("⚙ 调试中",  System.Windows.Media.Brushes.DarkOrange),
+                    RunStateKind.Paused    => ("⏸ 已暂停",  System.Windows.Media.Brushes.DarkOrange),
+                    _                      => ("■ 停止",    System.Windows.Media.Brushes.Red),
                 };
                 RunStateText.Text       = text;
                 RunStateText.Foreground = color;
                 SetStatus(text);
             });
+        }
+
+        // ── 调试 / 单次事件 ───────────────────────────────────────
+
+        private void OnDebugQueueChanged(object? sender, int depth)
+        {
+            Dispatcher.InvokeAsync(() =>
+            {
+                DebugPanel.SetQueueDepth(depth);
+                // 状态栏补充提示
+                if (_runState == RunState.Debug)
+                    SetStatus($"⚙ 调试中  队列: {depth} 帧 — 按 F10 单步");
+            });
+        }
+
+        private void OnSingleRunCompleted(object? sender, EventArgs e)
+        {
+            Dispatcher.InvokeAsync(() =>
+            {
+                _runState = RunState.Stopped;
+                UpdateRunState(RunStateKind.Stopped);
+                AddLog("单次执行完成，已自动停止");
+            });
+        }
+
+        private void OnViewInspectedDebug(object? sender, ViewInspectionResult vr)
+        {
+            if (_runState != RunState.Debug) return;
+            Dispatcher.InvokeAsync(() => DebugPanel.ShowStepResult(vr));
         }
 
         // ─────────────────────────── 辅助 ───────────────────────────
@@ -1259,7 +1357,7 @@ namespace VAP.UI
             => _bus.Publish(new RunStateMessage { State = state, Reason = reason });
     }
 
-    internal enum RunState { Stopped, Running, Debug, Paused }
+    internal enum RunState { Stopped, Running, Single, Debug, Paused }
 
     /// <summary>结果列表行视图模型</summary>
     internal sealed class ResultItem

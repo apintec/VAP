@@ -7,4 +7,4 @@ public sealed class RunStateMessage : MessageBase
     public string?      Reason { get; init; }
 }
 
-public enum RunStateKind { Started, Paused, Stopped, DebugMode }
+public enum RunStateKind { Started, SingleRun, Paused, Stopped, DebugMode }
