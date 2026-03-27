@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using VAP.Algorithm;
 using VAP.Algorithm.DependencyInjection;
 using VAP.Communication.DependencyInjection;
 using VAP.Core.Camera;
@@ -41,6 +42,9 @@ public static class AppHost
         configure?.Invoke(services);
 
         _services = services.BuildServiceProvider();
+
+        // ── 注册内置算法 ──────────────────────────────────────────
+        AlgorithmServiceExtensions.RegisterDefaults(_services.GetRequiredService<AlgorithmFactory>());
 
         // ── 加载 Plugins/ 目录中的插件 DLL ────────────────────────
         var loader    = _services.GetRequiredService<PluginLoader>();

@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\VAP.Core\VAP.Core.csproj" />
+    <ProjectReference Include="..\VAP.Algorithm\VAP.Algorithm.csproj" />
   </ItemGroup>
 
   <ItemGroup>

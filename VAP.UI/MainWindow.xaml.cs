@@ -28,6 +28,9 @@ namespace VAP.UI
         // FPS 统计
         private long     _lastFpsFrameIndex = -1;
         private DateTime _lastFpsTime       = DateTime.Now;
+        // 检测结果统计
+        private int _okCount;
+        private int _ngCount;
 
         private readonly IMessageBus              _bus;
         private readonly SolutionManager          _solution;
@@ -63,6 +66,7 @@ namespace VAP.UI
             _bus.Subscribe<LogMessage>(OnLogMessage);
             _bus.Subscribe<RunStateMessage>(OnRunStateMessage);
             _bus.Subscribe<ImageDataMessage>(OnImageData);
+            _bus.Subscribe<InspectionResultMessage>(OnInspectionResult);
 
             // 解决方案事件订阅
             _solution.SolutionChanged  += OnSolutionChanged;
@@ -1140,6 +1144,79 @@ namespace VAP.UI
         private void AddLog(string msg, LogLevel level = LogLevel.Info)
             => _bus.Publish(new LogMessage { Source = "UI", Content = msg, Level = level });
 
+        // ─────────────────────────── 检测结果 ────────────────────────────────
+
+        private void OnInspectionResult(InspectionResultMessage msg)
+        {
+            var r = msg.Result;
+            Dispatcher.InvokeAsync(() =>
+            {
+                // 计数器
+                if (r.IsOk) _okCount++;
+                else         _ngCount++;
+                OkCount.Text    = _okCount.ToString();
+                NgCount.Text    = _ngCount.ToString();
+                TotalCount.Text = (_okCount + _ngCount).ToString();
+
+                // 缺陷摘要
+                var defects = string.Join(", ",
+                    r.AlgorithmResults
+                     .Where(a => !a.IsOk && a.DefectType is not null)
+                     .Select(a => a.DefectType!));
+
+                // 插入结果行（最新在最前）
+                ResultList.Items.Insert(0, new ResultItem
+                {
+                    Time      = r.Timestamp.ToString("HH:mm:ss.fff"),
+                    Result    = r.IsOk ? "OK" : "NG",
+                    Defect    = defects,
+                    ElapsedMs = $"{r.ElapsedMs:F1}",
+                    IsOk      = r.IsOk
+                });
+
+                // 限制列表长度（最多保留 500 条）
+                while (ResultList.Items.Count > 500)
+                    ResultList.Items.RemoveAt(ResultList.Items.Count - 1);
+
+                // 更新图像叠加层
+                UpdateResultOverlays(r);
+            });
+        }
+
+        private void UpdateResultOverlays(VAP.Core.Models.InspectionResult r)
+        {
+            if (r.IsOk) { ImageViewer.ClearOverlays(); return; }
+
+            // NG 时在图像上叠加缺陷标注
+            var overlays = new List<Controls.OverlayItem>();
+            foreach (var a in r.AlgorithmResults.Where(x => !x.IsOk))
+            {
+                // 若算法在 Data["Rect"] 中写入了矩形坐标（x,y,w,h 均为 double），则使用它
+                if (a.Data.TryGetValue("Rect", out var rectObj)
+                    && rectObj is double[] rc && rc.Length >= 4)
+                {
+                    overlays.Add(new Controls.OverlayItem
+                    {
+                        Bounds = new System.Windows.Rect(rc[0], rc[1], rc[2], rc[3]),
+                        Label  = a.DefectType ?? "NG",
+                        IsOk   = false
+                    });
+                }
+                // 否则显示全图 NG 标识（0 大小 Rect → ImageViewer 忽略空矩形，仅显示 Label）
+                else
+                {
+                    overlays.Add(new Controls.OverlayItem
+                    {
+                        Bounds = new System.Windows.Rect(4, 4, 80, 20),
+                        Label  = a.DefectType ?? "NG",
+                        IsOk   = false,
+                        Shape  = Controls.OverlayShape.Rectangle
+                    });
+                }
+            }
+            ImageViewer.SetOverlays(overlays);
+        }
+
         private void OnLogMessage(LogMessage msg)
         {
             Dispatcher.InvokeAsync(() =>
@@ -1183,6 +1260,16 @@ namespace VAP.UI
     }
 
     internal enum RunState { Stopped, Running, Debug, Paused }
+
+    /// <summary>结果列表行视图模型</summary>
+    internal sealed class ResultItem
+    {
+        public string Time      { get; set; } = string.Empty;
+        public string Result    { get; set; } = string.Empty;
+        public string Defect    { get; set; } = string.Empty;
+        public string ElapsedMs { get; set; } = string.Empty;
+        public bool   IsOk      { get; set; }
+    }
 
     internal enum TreeNodeKind { Solution, Engine, Camera, View, Algorithm, Communication, AlgoFactory }
 
