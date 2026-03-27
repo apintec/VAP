@@ -2,20 +2,29 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media.Imaging;
 using Microsoft.Win32;
+using VAP.Core.Messaging;
+using VAP.Core.Messaging.Messages;
 
 namespace VAP.UI
 {
     public partial class MainWindow : Window
     {
-        private RunState _runState = RunState.Stopped;
-        private double _zoomFactor = 1.0;
+        private RunState _runState  = RunState.Stopped;
+        private double   _zoomFactor = 1.0;
+        private readonly IMessageBus _bus = MessageBus.Default;
 
         public MainWindow()
         {
             InitializeComponent();
             Width  = SystemParameters.PrimaryScreenWidth  * 0.9;
             Height = SystemParameters.PrimaryScreenHeight * 0.9;
-            AddLog("系统启动");
+
+            // 订阅日志消息 — 任意模块发布 LogMessage 都会显示到日志面板
+            _bus.Subscribe<LogMessage>(OnLogMessage);
+            // 订阅运行状态变更
+            _bus.Subscribe<RunStateMessage>(OnRunStateMessage);
+
+            _bus.Publish(new LogMessage { Source = "UI", Content = "系统启动" });
         }
 
         // ─────────────────────────── 文件 ───────────────────────────
@@ -75,28 +84,28 @@ namespace VAP.UI
         private void OnAutoRun(object sender, ExecutedRoutedEventArgs e)
         {
             _runState = RunState.Running;
-            UpdateRunState("▶ 运行中", System.Windows.Media.Brushes.Green);
+            UpdateRunState(RunStateKind.Started);
             AddLog("自动运行启动");
         }
 
         private void OnDebugMode(object sender, ExecutedRoutedEventArgs e)
         {
             _runState = RunState.Debug;
-            UpdateRunState("⚙ 调试中", System.Windows.Media.Brushes.DarkOrange);
+            UpdateRunState(RunStateKind.DebugMode);
             AddLog("进入调试模式");
         }
 
         private void OnPause(object sender, ExecutedRoutedEventArgs e)
         {
             _runState = RunState.Paused;
-            UpdateRunState("⏸ 已暂停", System.Windows.Media.Brushes.DarkOrange);
+            UpdateRunState(RunStateKind.Paused);
             AddLog("已暂停");
         }
 
         private void OnStop(object sender, ExecutedRoutedEventArgs e)
         {
             _runState = RunState.Stopped;
-            UpdateRunState("■ 停止", System.Windows.Media.Brushes.Red);
+            UpdateRunState(RunStateKind.Stopped);
             AddLog("已停止");
         }
 
@@ -234,23 +243,52 @@ namespace VAP.UI
 
         private void OnClearLog(object sender, RoutedEventArgs e) => LogList.Items.Clear();
 
-        private void AddLog(string msg)
+        /// <summary>通过消息总线发布日志（任何模块均可调用同样的总线方法）</summary>
+        private void AddLog(string msg, LogLevel level = LogLevel.Info)
+            => _bus.Publish(new LogMessage { Source = "UI", Content = msg, Level = level });
+
+        /// <summary>总线订阅回调 — 在 UI 线程追加到日志列表</summary>
+        private void OnLogMessage(LogMessage msg)
         {
-            var entry = $"[{DateTime.Now:HH:mm:ss.fff}] {msg}";
-            LogList.Items.Add(entry);
-            LogList.ScrollIntoView(entry);
+            Dispatcher.InvokeAsync(() =>
+            {
+                var prefix = msg.Level switch
+                {
+                    LogLevel.Warning => "[W]",
+                    LogLevel.Error   => "[E]",
+                    LogLevel.Debug   => "[D]",
+                    _                => "[I]"
+                };
+                var entry = $"[{msg.Timestamp:HH:mm:ss.fff}]{prefix}[{msg.Source}] {msg.Content}";
+                LogList.Items.Add(entry);
+                LogList.ScrollIntoView(entry);
+            });
+        }
+
+        /// <summary>总线订阅回调 — 更新状态栏运行状态</summary>
+        private void OnRunStateMessage(RunStateMessage msg)
+        {
+            Dispatcher.InvokeAsync(() =>
+            {
+                var (text, color) = msg.State switch
+                {
+                    RunStateKind.Started   => ("▶ 运行中", System.Windows.Media.Brushes.Green),
+                    RunStateKind.DebugMode => ("⚙ 调试中", System.Windows.Media.Brushes.DarkOrange),
+                    RunStateKind.Paused    => ("⏸ 已暂停", System.Windows.Media.Brushes.DarkOrange),
+                    _                      => ("■ 停止",   System.Windows.Media.Brushes.Red),
+                };
+                RunStateText.Text       = text;
+                RunStateText.Foreground = color;
+                SetStatus(text);
+            });
         }
 
         // ─────────────────────────── 辅助 ───────────────────────────
 
         private void SetStatus(string msg) => StatusText.Text = msg;
 
-        private void UpdateRunState(string text, System.Windows.Media.Brush color)
-        {
-            RunStateText.Text       = text;
-            RunStateText.Foreground = color;
-            SetStatus(text);
-        }
+        private void UpdateRunState(RunStateKind state, string? reason = null)
+            => _bus.Publish(new RunStateMessage { State = state, Reason = reason });
     }
 
     internal enum RunState { Stopped, Running, Debug, Paused }
