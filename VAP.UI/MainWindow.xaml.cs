@@ -20,7 +20,6 @@ namespace VAP.UI
     public partial class MainWindow : Window
     {
         private RunState _runState   = RunState.Stopped;
-        private double   _zoomFactor = 1.0;
 
         // 相机枚举列表（与 CameraSelector 下拉框保持同步）
         private List<CameraDeviceInfo> _cameraInfos = new();
@@ -999,29 +998,8 @@ namespace VAP.UI
                 }
             }
 
-            Dispatcher.InvokeAsync(() => RenderImageData(img),
+            Dispatcher.InvokeAsync(() => ImageViewer.SetImage(img),
                 System.Windows.Threading.DispatcherPriority.Render);
-        }
-
-        /// <summary>将 ImageData 转换为 BitmapSource 并显示在预览区（必须在 UI 线程）</summary>
-        private void RenderImageData(VAP.Core.Imaging.ImageData img)
-        {
-            var bmp = ImageDataToBitmap(img);
-            PreviewImage.Source = bmp;
-            ImageSizeText.Text  = $"尺寸: {img.Width}×{img.Height}";
-            CheckerBoard.Width  = img.Width;
-            CheckerBoard.Height = img.Height;
-        }
-
-        /// <summary>ImageData → 冻结的 BitmapSource（支持 Mono8 / RGB24）</summary>
-        private static BitmapSource ImageDataToBitmap(VAP.Core.Imaging.ImageData img)
-        {
-            var fmt = img.Channels == 3 ? PixelFormats.Rgb24 : PixelFormats.Gray8;
-            var bmp = BitmapSource.Create(
-                img.Width, img.Height, 96, 96,
-                fmt, null, img.PixelData, img.Stride);
-            bmp.Freeze();
-            return bmp;
         }
 
         private void OnOpenLocalImage(object sender, RoutedEventArgs e)
@@ -1049,8 +1027,6 @@ namespace VAP.UI
 
                 _bus.Publish(new ImageDataMessage { Image = imageData });
 
-                _zoomFactor        = 1.0;
-                ImageZoomText.Text = "缩放: 100%";
                 SetStatus($"已加载: {System.IO.Path.GetFileName(dlg.FileName)}");
                 AddLog($"打开图像: {dlg.FileName}  [{gray.PixelWidth}×{gray.PixelHeight}]");
             }
@@ -1058,35 +1034,10 @@ namespace VAP.UI
         }
 
         private void OnFitImage(object sender, RoutedEventArgs e)
-        {
-            if (PreviewImage.Source == null) return;
-            PreviewImage.Width   = double.NaN;
-            PreviewImage.Height  = double.NaN;
-            PreviewImage.Stretch = Stretch.Uniform;
-            ImageZoomText.Text   = "缩放: 适应";
-        }
+            => ImageViewer.FitToWindow();
 
         private void OnActualSize(object sender, RoutedEventArgs e)
-        {
-            if (PreviewImage.Source is BitmapSource bmp)
-            {
-                PreviewImage.Width   = bmp.PixelWidth;
-                PreviewImage.Height  = bmp.PixelHeight;
-                PreviewImage.Stretch = Stretch.None;
-                _zoomFactor = 1.0;
-                ImageZoomText.Text   = "缩放: 100%";
-            }
-        }
-
-        private void OnImageMouseMove(object sender, MouseEventArgs e)
-        {
-            if (PreviewImage.Source is not BitmapSource bmp) return;
-            var pt = e.GetPosition(PreviewImage);
-            int x  = (int)(pt.X / PreviewImage.ActualWidth  * bmp.PixelWidth);
-            int y  = (int)(pt.Y / PreviewImage.ActualHeight * bmp.PixelHeight);
-            if (x >= 0 && x < bmp.PixelWidth && y >= 0 && y < bmp.PixelHeight)
-                ImageCoordText.Text = $"坐标: ({x}, {y})";
-        }
+            => ImageViewer.ZoomToActual();
 
         // ─────────────────────────── 相机参数 ───────────────────────────
 

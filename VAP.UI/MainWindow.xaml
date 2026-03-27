@@ -4,6 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:VAP.UI"
+        xmlns:controls="clr-namespace:VAP.UI.Controls"
         mc:Ignorable="d"
         Title="VAP - 视觉算法平台"
         WindowStartupLocation="CenterScreen"
@@ -275,63 +276,8 @@
                         </DockPanel>
                     </Border>
 
-                    <!-- 底部图像信息栏 -->
-                    <Border DockPanel.Dock="Bottom" Background="#FF1E1E1E" Padding="6,2">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock x:Name="ImageSizeText"  Text="尺寸: --"
-                                       Foreground="#FF888888" FontSize="11"/>
-                            <Separator Margin="6,0"/>
-                            <TextBlock x:Name="ImageCoordText" Text="坐标: --"
-                                       Foreground="#FF888888" FontSize="11"/>
-                            <Separator Margin="6,0"/>
-                            <TextBlock x:Name="ImagePixelText" Text="像素: --"
-                                       Foreground="#FF888888" FontSize="11"/>
-                            <Separator Margin="6,0"/>
-                            <TextBlock x:Name="ImageZoomText"  Text="缩放: 100%"
-                                       Foreground="#FF888888" FontSize="11"/>
-                        </StackPanel>
-                    </Border>
-
-                    <!-- 图像显示区 -->
-                    <ScrollViewer x:Name="ImageScroll"
-                                  HorizontalScrollBarVisibility="Auto"
-                                  VerticalScrollBarVisibility="Auto"
-                                  Background="#FF1E1E1E">
-                        <Grid>
-                            <!-- 棋盘格背景（表示透明/无图像） -->
-                            <Border x:Name="CheckerBoard"
-                                    Width="640" Height="480"
-                                    HorizontalAlignment="Center" VerticalAlignment="Center">
-                                <Border.Background>
-                                    <DrawingBrush TileMode="Tile" Viewport="0,0,16,16"
-                                                  ViewportUnits="Absolute">
-                                        <DrawingBrush.Drawing>
-                                            <DrawingGroup>
-                                                <GeometryDrawing Brush="#FF3A3A3A">
-                                                    <GeometryDrawing.Geometry>
-                                                        <RectangleGeometry Rect="0,0,16,16"/>
-                                                    </GeometryDrawing.Geometry>
-                                                </GeometryDrawing>
-                                                <GeometryDrawing Brush="#FF444444">
-                                                    <GeometryDrawing.Geometry>
-                                                        <GeometryGroup>
-                                                            <RectangleGeometry Rect="0,0,8,8"/>
-                                                            <RectangleGeometry Rect="8,8,8,8"/>
-                                                        </GeometryGroup>
-                                                    </GeometryDrawing.Geometry>
-                                                </GeometryDrawing>
-                                            </DrawingGroup>
-                                        </DrawingBrush.Drawing>
-                                    </DrawingBrush>
-                                </Border.Background>
-                            </Border>
-                            <!-- 实际图像 -->
-                            <Image x:Name="PreviewImage"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center"
-                                   RenderOptions.BitmapScalingMode="NearestNeighbor"
-                                   MouseMove="OnImageMouseMove"/>
-                        </Grid>
-                    </ScrollViewer>
+                    <!-- 图像显示控件（含缩放/平移/十字线/ROI/叠加） -->
+                    <controls:ImageViewer x:Name="ImageViewer"/>
                 </DockPanel>
             </Border>
 
