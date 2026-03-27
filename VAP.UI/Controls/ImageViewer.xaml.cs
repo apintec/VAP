@@ -45,14 +45,19 @@ public partial class ImageViewer : UserControl
     /// <summary>设置并渲染新图像</summary>
     public void SetImage(ImageData img)
     {
-        _imageData = img;
-        var bmp = CreateBitmapSource(img);
-        MainImage.Source = bmp;
-        MainImage.Width  = img.Width;
-        MainImage.Height = img.Height;
+        bool firstOrResized = _imageData == null
+            || _imageData.Width  != img.Width
+            || _imageData.Height != img.Height;
+
+        _imageData       = img;
+        MainImage.Source = CreateBitmapSource(img);
 
         SizeText.Text = $"{img.Width}×{img.Height}  {img.Channels}ch {img.BitDepth}bit";
-        UpdateOverlayStrokeThickness();
+
+        if (firstOrResized)
+            FitToWindow();   // 首次或尺寸变化时自动适应窗口
+        else
+            UpdateOverlayStrokeThickness();
     }
 
     /// <summary>适合窗口（Fit-to-Window）</summary>

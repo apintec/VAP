@@ -18,6 +18,7 @@
         <!-- ── 视口区域 ──────────────────────────────────────────── -->
         <Grid Grid.Row="0"
               x:Name="ViewportGrid"
+              Background="Transparent"
               ClipToBounds="True"
               MouseWheel="OnMouseWheel"
               MouseLeftButtonDown="OnMouseLeftDown"

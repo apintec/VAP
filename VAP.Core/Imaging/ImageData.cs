@@ -65,7 +65,7 @@ public class ImageData
 
     /// <summary>获取指定像素的所有通道值（Span，无额外分配）</summary>
     public ReadOnlySpan<byte> GetPixel(int x, int y)
-        => PixelData.AsSpan(y * Stride + x * Channels, Channels);
+        => PixelData.AsSpan(y * Stride + x * Channels * BytesPerSample, Channels * BytesPerSample);
 
     /// <summary>安全克隆（深拷贝 PixelData 和 Metadata）</summary>
     public ImageData Clone()
