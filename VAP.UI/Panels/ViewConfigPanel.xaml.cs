@@ -10,7 +10,8 @@ namespace VAP.UI.Panels;
 /// </summary>
 public partial class ViewConfigPanel : UserControl
 {
-    private ViewConfig? _config;
+    private ViewConfig?   _config;
+    private EngineConfig? _engine;
     private bool _loading;
 
     /// <summary>任意字段变更时触发（供主窗口调用 MarkDirty）</summary>
@@ -24,17 +25,20 @@ public partial class ViewConfigPanel : UserControl
     // ── 加载配置 ─────────────────────────────────────────────
 
     /// <summary>将指定画面配置绑定到面板。</summary>
-    public void Load(ViewConfig config, IReadOnlyList<CameraDeviceInfo> cameras)
+    /// <param name="engine">父引擎配置，用于显示继承相机名称。</param>
+    public void Load(ViewConfig config, EngineConfig engine, IReadOnlyList<CameraDeviceInfo> cameras)
     {
         _loading = true;
         _config  = config;
+        _engine  = engine;
 
         TitleText.Text = $"画面 — {config.Name}";
         NameBox.Text   = config.Name;
 
-        // 相机下拉（第一项 = 继承引擎设置 → Tag = null）
+        // 相机下拉：第一项 = "继承引擎设置 (引擎绑定的相机名)"，Tag = null
+        var inheritLabel = BuildInheritLabel(engine, cameras);
         CameraBox.Items.Clear();
-        CameraBox.Items.Add(new ComboBoxItem { Content = "继承引擎设置", Tag = (string?)null });
+        CameraBox.Items.Add(new ComboBoxItem { Content = inheritLabel, Tag = (string?)null });
         foreach (var cam in cameras)
             CameraBox.Items.Add(new ComboBoxItem { Content = cam.Name, Tag = cam.Id });
 
@@ -137,6 +141,15 @@ public partial class ViewConfigPanel : UserControl
             }
         }
         if (box.Items.Count > 0) box.SelectedIndex = 0;
+    }
+
+    private static string BuildInheritLabel(EngineConfig engine, IReadOnlyList<CameraDeviceInfo> cameras)
+    {
+        if (string.IsNullOrEmpty(engine.CameraId))
+            return "继承引擎设置（未绑定）";
+        var cam = cameras.FirstOrDefault(c => c.Id == engine.CameraId);
+        var name = cam?.Name ?? engine.CameraId;
+        return $"继承引擎设置（{name}）";
     }
 
     // InspectionParams stores "Software" / "Hardware" / "Continuous"

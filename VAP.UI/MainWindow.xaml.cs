@@ -488,9 +488,9 @@ namespace VAP.UI
                 }
                 case TreeNodeKind.View:
                 {
-                    var (_, view) = FindView(tag.ParentId!, tag.Id);
-                    if (view is null) return;
-                    _viewPanel.Load(view, _camera.Enumerate());
+                    var (engine, view) = FindView(tag.ParentId!, tag.Id);
+                    if (engine is null || view is null) return;
+                    _viewPanel.Load(view, engine, _camera.Enumerate());
                     PropertiesContent.Content = _viewPanel;
                     break;
                 }
@@ -842,6 +842,7 @@ namespace VAP.UI
         private void OnAutoRun(object sender, ExecutedRoutedEventArgs e)
         {
             _runState = RunState.Running;
+            _engineMgr.StartAll();
             UpdateRunState(RunStateKind.Started);
             AddLog("自动运行启动");
         }
@@ -849,6 +850,7 @@ namespace VAP.UI
         private void OnDebugMode(object sender, ExecutedRoutedEventArgs e)
         {
             _runState = RunState.Debug;
+            _engineMgr.StartAll();
             UpdateRunState(RunStateKind.DebugMode);
             AddLog("进入调试模式");
         }
@@ -856,6 +858,7 @@ namespace VAP.UI
         private void OnPause(object sender, ExecutedRoutedEventArgs e)
         {
             _runState = RunState.Paused;
+            _engineMgr.StopAll();
             UpdateRunState(RunStateKind.Paused);
             AddLog("已暂停");
         }
@@ -863,8 +866,9 @@ namespace VAP.UI
         private async void OnStop(object sender, ExecutedRoutedEventArgs e)
         {
             _runState = RunState.Stopped;
+            _engineMgr.StopAll();
             UpdateRunState(RunStateKind.Stopped);
-            await _camera.StopContinuousAsync();   // 同时停止连续采集
+            await _camera.StopContinuousAsync();
             AddLog("已停止");
         }
 
