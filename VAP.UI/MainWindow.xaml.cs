@@ -7,6 +7,7 @@ using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 using VAP.Core.Camera;
 using VAP.Core.Config;
+using VAP.Core.Imaging;
 using VAP.Core.Messaging;
 using VAP.Core.Messaging.Messages;
 using VAP.Core.Solution;
@@ -51,7 +52,7 @@ namespace VAP.UI
             // 消息总线订阅
             _bus.Subscribe<LogMessage>(OnLogMessage);
             _bus.Subscribe<RunStateMessage>(OnRunStateMessage);
-            _bus.Subscribe<CameraFrameMessage>(OnCameraFrame);
+            _bus.Subscribe<ImageDataMessage>(OnImageData);
 
             // 解决方案事件订阅
             _solution.SolutionChanged  += OnSolutionChanged;
@@ -968,43 +969,59 @@ namespace VAP.UI
             }
         }
 
-        /// <summary>相机帧到达回调（运行在消息总线线程，需 Dispatcher 切换到 UI 线程）</summary>
-        private void OnCameraFrame(CameraFrameMessage msg)
+        // ─────────────────────────── ImageData 渲染管道 ─────────────────
+
+        /// <summary>
+        /// ImageData 消息回调（运行在消息总线线程）。
+        /// 相机连续采集 / 单拍 / 本地图像加载都通过此统一入口渲染。
+        /// </summary>
+        private void OnImageData(ImageDataMessage msg)
         {
-            // FPS 计算（每秒更新一次状态栏）
-            var now = DateTime.Now;
-            var dt  = (now - _lastFpsTime).TotalSeconds;
-            if (dt >= 1.0 && _lastFpsFrameIndex >= 0)
+            var img = msg.Image;
+
+            // FPS 计算（仅对来自相机的帧计算，每秒刷新一次）
+            if (img.Metadata.TryGetValue("frameIndex", out var fi) && fi is long frameIdx)
             {
-                var fps = (msg.FrameIndex - _lastFpsFrameIndex) / dt;
-                _lastFpsTime       = now;
-                _lastFpsFrameIndex = msg.FrameIndex;
-                Dispatcher.InvokeAsync(() => SetStatus($"FPS: {fps:F0}  帧号: {msg.FrameIndex}"));
-            }
-            else if (_lastFpsFrameIndex < 0)
-            {
-                _lastFpsTime       = now;
-                _lastFpsFrameIndex = msg.FrameIndex;
+                var now = DateTime.Now;
+                var dt  = (now - _lastFpsTime).TotalSeconds;
+                if (dt >= 1.0 && _lastFpsFrameIndex >= 0)
+                {
+                    var fps = (frameIdx - _lastFpsFrameIndex) / dt;
+                    _lastFpsTime       = now;
+                    _lastFpsFrameIndex = frameIdx;
+                    Dispatcher.InvokeAsync(() =>
+                        SetStatus($"FPS: {fps:F0}  帧号: {frameIdx}  {img.Width}×{img.Height}"));
+                }
+                else if (_lastFpsFrameIndex < 0)
+                {
+                    _lastFpsTime       = now;
+                    _lastFpsFrameIndex = frameIdx;
+                }
             }
 
-            // 渲染帧（切换到 UI 线程，使用 Render 优先级避免积压）
-            Dispatcher.InvokeAsync(() => RenderFrame(msg),
+            Dispatcher.InvokeAsync(() => RenderImageData(img),
                 System.Windows.Threading.DispatcherPriority.Render);
         }
 
-        private void RenderFrame(CameraFrameMessage msg)
+        /// <summary>将 ImageData 转换为 BitmapSource 并显示在预览区（必须在 UI 线程）</summary>
+        private void RenderImageData(VAP.Core.Imaging.ImageData img)
         {
-            var fmt    = msg.PixelFormat == "Rgb24" ? PixelFormats.Rgb24 : PixelFormats.Gray8;
-            var stride = msg.PixelFormat == "Rgb24" ? msg.Width * 3 : msg.Width;
-
-            var bmp = BitmapSource.Create(msg.Width, msg.Height, 96, 96,
-                fmt, null, msg.FrameData, stride);
-            bmp.Freeze();
-
+            var bmp = ImageDataToBitmap(img);
             PreviewImage.Source = bmp;
-            ImageSizeText.Text  = $"尺寸: {msg.Width}×{msg.Height}";
-            CheckerBoard.Width  = msg.Width;
-            CheckerBoard.Height = msg.Height;
+            ImageSizeText.Text  = $"尺寸: {img.Width}×{img.Height}";
+            CheckerBoard.Width  = img.Width;
+            CheckerBoard.Height = img.Height;
+        }
+
+        /// <summary>ImageData → 冻结的 BitmapSource（支持 Mono8 / RGB24）</summary>
+        private static BitmapSource ImageDataToBitmap(VAP.Core.Imaging.ImageData img)
+        {
+            var fmt = img.Channels == 3 ? PixelFormats.Rgb24 : PixelFormats.Gray8;
+            var bmp = BitmapSource.Create(
+                img.Width, img.Height, 96, 96,
+                fmt, null, img.PixelData, img.Stride);
+            bmp.Freeze();
+            return bmp;
         }
 
         private void OnOpenLocalImage(object sender, RoutedEventArgs e)
@@ -1018,15 +1035,24 @@ namespace VAP.UI
 
             try
             {
-                var bmp = new BitmapImage(new Uri(dlg.FileName));
-                PreviewImage.Source = bmp;
-                ImageSizeText.Text  = $"尺寸: {bmp.PixelWidth}×{bmp.PixelHeight}";
-                _zoomFactor = 1.0;
-                ImageZoomText.Text  = "缩放: 100%";
-                CheckerBoard.Width  = bmp.PixelWidth;
-                CheckerBoard.Height = bmp.PixelHeight;
+                // 加载为 FormatConvertedBitmap → Mono8 字节数组 → ImageData → 统一发布
+                var src  = new BitmapImage(new Uri(dlg.FileName));
+                var gray = new FormatConvertedBitmap(src, PixelFormats.Gray8, null, 0);
+                int stride = gray.PixelWidth;
+                var pixels = new byte[stride * gray.PixelHeight];
+                gray.CopyPixels(pixels, stride, 0);
+
+                var imageData = VAP.Core.Imaging.ImageData.FromBytes(
+                    pixels, gray.PixelWidth, gray.PixelHeight,
+                    channels: 1, cameraId: "local");
+                imageData.Metadata["sourceFile"] = dlg.FileName;
+
+                _bus.Publish(new ImageDataMessage { Image = imageData });
+
+                _zoomFactor        = 1.0;
+                ImageZoomText.Text = "缩放: 100%";
                 SetStatus($"已加载: {System.IO.Path.GetFileName(dlg.FileName)}");
-                AddLog($"打开图像: {dlg.FileName}");
+                AddLog($"打开图像: {dlg.FileName}  [{gray.PixelWidth}×{gray.PixelHeight}]");
             }
             catch (Exception ex) { AddLog($"[错误] 打开图像失败: {ex.Message}", LogLevel.Error); }
         }

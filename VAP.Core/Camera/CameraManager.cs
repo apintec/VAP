@@ -1,3 +1,4 @@
+using VAP.Core.Imaging;
 using VAP.Core.Messaging;
 using VAP.Core.Messaging.Messages;
 
@@ -129,9 +130,16 @@ public sealed class CameraManager
 
     private void PublishFrame(CameraFrame frame)
     {
+        var cameraId = _active?.Id ?? string.Empty;
+
+        // 发布高层图像数据模型（算法、UI 订阅）
+        var imageData = frame.ToImageData(cameraId);
+        _bus.Publish(new ImageDataMessage { Image = imageData });
+
+        // 同时保留低层帧消息（外部插件 / 兼容订阅者）
         _bus.Publish(new CameraFrameMessage
         {
-            CameraId    = _active?.Id    ?? string.Empty,
+            CameraId    = cameraId,
             FrameData   = frame.Data,
             Width       = frame.Width,
             Height      = frame.Height,
