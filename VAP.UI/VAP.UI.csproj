@@ -3,6 +3,13 @@
   <ItemGroup>
     <ProjectReference Include="..\VAP.Core\VAP.Core.csproj" />
     <ProjectReference Include="..\VAP.PluginHost\VAP.PluginHost.csproj" />
+    <ProjectReference Include="..\VAP.Algorithm\VAP.Algorithm.csproj" />
+    <ProjectReference Include="..\VAP.VisionEngine\VAP.VisionEngine.csproj" />
+    <ProjectReference Include="..\VAP.Communication\VAP.Communication.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.5" />
   </ItemGroup>
 
   <PropertyGroup>
