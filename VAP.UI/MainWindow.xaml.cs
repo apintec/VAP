@@ -1,8 +1,10 @@
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media.Imaging;
 using Microsoft.Win32;
+using VAP.Core.Config;
 using VAP.Core.Messaging;
 using VAP.Core.Messaging.Messages;
 using VAP.Core.Solution;
@@ -17,19 +19,23 @@ namespace VAP.UI
         private RunState _runState   = RunState.Stopped;
         private double   _zoomFactor = 1.0;
 
-        private readonly IMessageBus          _bus;
-        private readonly SolutionManager      _solution;
+        private readonly IMessageBus           _bus;
+        private readonly SolutionManager       _solution;
         private readonly RecentProjectsManager _recent;
+        private readonly AppSettingsManager    _appSettings;
 
-        public MainWindow(IMessageBus bus, SolutionManager solution, RecentProjectsManager recent)
+        public MainWindow(IMessageBus bus, SolutionManager solution,
+                          RecentProjectsManager recent, AppSettingsManager appSettings)
         {
             InitializeComponent();
-            Width  = SystemParameters.PrimaryScreenWidth  * 0.9;
-            Height = SystemParameters.PrimaryScreenHeight * 0.9;
 
-            _bus      = bus;
-            _solution = solution;
-            _recent   = recent;
+            _bus         = bus;
+            _solution    = solution;
+            _recent      = recent;
+            _appSettings = appSettings;
+
+            // 加载应用设置（窗口位置、面板布局等）
+            _appSettings.Load();
 
             // 消息总线订阅
             _bus.Subscribe<LogMessage>(OnLogMessage);
@@ -44,7 +50,79 @@ namespace VAP.UI
             _recent.PruneNonExistent();
             RefreshRecentMenu();
 
+            // 窗口加载完成后应用布局（需要在 Loaded 后才能设 ColumnWidth）
+            Loaded += OnWindowLoaded;
+
             _bus.Publish(new LogMessage { Source = "UI", Content = "系统启动" });
+        }
+
+        // ─────────────────────────── 设置：加载 / 保存 ──────────────────────
+
+        private void OnWindowLoaded(object sender, RoutedEventArgs e)
+        {
+            ApplySettings(_appSettings.Current);
+        }
+
+        /// <summary>将持久化设置应用到 UI（窗口位置、列宽、面板可见性）</summary>
+        private void ApplySettings(AppSettings s)
+        {
+            // 窗口尺寸与位置
+            var wp = s.Window;
+            if (wp.Width > 0 && wp.Height > 0)
+            {
+                Width  = wp.Width;
+                Height = wp.Height;
+                // 确保窗口在屏幕范围内
+                var screenW = SystemParameters.VirtualScreenWidth;
+                var screenH = SystemParameters.VirtualScreenHeight;
+                Left = wp.Left >= 0 && wp.Left + wp.Width <= screenW
+                    ? wp.Left
+                    : (SystemParameters.PrimaryScreenWidth  - wp.Width)  / 2;
+                Top  = wp.Top  >= 0 && wp.Top  + wp.Height <= screenH
+                    ? wp.Top
+                    : (SystemParameters.PrimaryScreenHeight - wp.Height) / 2;
+            }
+            else
+            {
+                // 首次启动：占屏幕 90%，居中
+                Width  = SystemParameters.PrimaryScreenWidth  * 0.9;
+                Height = SystemParameters.PrimaryScreenHeight * 0.9;
+                Left   = (SystemParameters.PrimaryScreenWidth  - Width)  / 2;
+                Top    = (SystemParameters.PrimaryScreenHeight - Height) / 2;
+            }
+
+            // 列宽
+            var layout = s.Layout;
+            LeftColumn.Width  = new System.Windows.GridLength(
+                Math.Max(layout.LeftColumnWidth,  LeftColumn.MinWidth));
+            RightColumn.Width = new System.Windows.GridLength(
+                Math.Max(layout.RightColumnWidth, RightColumn.MinWidth));
+
+            // 面板可见性（菜单复选项同步）
+            MenuViewSolution.IsChecked  = layout.ShowSolutionPanel;
+            MenuViewDevice.IsChecked    = layout.ShowDevicePanel;
+            MenuViewAlgorithm.IsChecked = layout.ShowAlgorithmPanel;
+            MenuViewControl.IsChecked   = layout.ShowControlPanel;
+        }
+
+        /// <summary>将当前 UI 状态写回设置对象并持久化</summary>
+        private void SaveSettings()
+        {
+            var s = _appSettings.Current;
+
+            s.Window.Left   = Left;
+            s.Window.Top    = Top;
+            s.Window.Width  = Width;
+            s.Window.Height = Height;
+
+            s.Layout.LeftColumnWidth   = LeftColumn.Width.Value;
+            s.Layout.RightColumnWidth  = RightColumn.Width.Value;
+            s.Layout.ShowSolutionPanel  = MenuViewSolution.IsChecked;
+            s.Layout.ShowDevicePanel    = MenuViewDevice.IsChecked;
+            s.Layout.ShowAlgorithmPanel = MenuViewAlgorithm.IsChecked;
+            s.Layout.ShowControlPanel   = MenuViewControl.IsChecked;
+
+            _appSettings.Save();
         }
 
         // ─────────────────────────── 文件：新建 ─────────────────────────────
@@ -276,9 +354,15 @@ namespace VAP.UI
 
         // ─────────────────────────── 窗口关闭 ────────────────────────────────
 
-        protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+        protected override void OnClosing(CancelEventArgs e)
         {
-            if (!ConfirmCloseDirty()) e.Cancel = true;
+            if (!ConfirmCloseDirty())
+            {
+                e.Cancel = true;
+                base.OnClosing(e);
+                return;
+            }
+            SaveSettings();   // 仅在真正关闭时才保存布局
             base.OnClosing(e);
         }
 
@@ -324,12 +408,13 @@ namespace VAP.UI
 
         private void OnResetLayout(object sender, RoutedEventArgs e)
         {
-            MenuViewSolution.IsChecked  = true;
-            MenuViewDevice.IsChecked    = true;
-            MenuViewAlgorithm.IsChecked = true;
-            MenuViewControl.IsChecked   = true;
-            LeftColumn.Width  = new System.Windows.GridLength(260);
-            RightColumn.Width = new System.Windows.GridLength(310);
+            var defaults = new PanelLayout();
+            MenuViewSolution.IsChecked  = defaults.ShowSolutionPanel;
+            MenuViewDevice.IsChecked    = defaults.ShowDevicePanel;
+            MenuViewAlgorithm.IsChecked = defaults.ShowAlgorithmPanel;
+            MenuViewControl.IsChecked   = defaults.ShowControlPanel;
+            LeftColumn.Width  = new System.Windows.GridLength(defaults.LeftColumnWidth);
+            RightColumn.Width = new System.Windows.GridLength(defaults.RightColumnWidth);
             SetStatus("布局已重置");
         }
 
@@ -496,6 +581,16 @@ namespace VAP.UI
 
         private void OnApplyCameraParams(object sender, RoutedEventArgs e)
         {
+            // 将 UI 值写回解决方案模型，触发脏标记
+            if (_solution.Current?.Cameras is { Count: > 0 } cameras)
+            {
+                var cam = cameras[0];   // 暂用第一个相机，后续改为按选中引擎匹配
+                cam.Params["exposureUs"]      = ExposureBox.Text;
+                cam.Params["gainDb"]          = GainBox.Text;
+                cam.Params["triggerFreqHz"]   = FreqBox.Text;
+                _solution.MarkDirty();
+            }
+
             AddLog($"应用相机参数 — 曝光:{ExposureBox.Text}μs  增益:{GainBox.Text}dB  频率:{FreqBox.Text}Hz");
             SetStatus("相机参数已应用");
         }
