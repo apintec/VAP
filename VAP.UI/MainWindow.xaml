@@ -10,19 +10,22 @@
         d:DesignHeight="900" d:DesignWidth="1400">
 
     <Window.CommandBindings>
-        <CommandBinding Command="{x:Static local:AppCommands.NewSolution}"  Executed="OnNewSolution"/>
-        <CommandBinding Command="{x:Static local:AppCommands.OpenSolution}" Executed="OnOpenSolution"/>
-        <CommandBinding Command="{x:Static local:AppCommands.NewEngine}"    Executed="OnNewEngine"/>
-        <CommandBinding Command="{x:Static local:AppCommands.AutoRun}"      Executed="OnAutoRun"   CanExecute="CanRun"/>
-        <CommandBinding Command="{x:Static local:AppCommands.DebugMode}"    Executed="OnDebugMode" CanExecute="CanRun"/>
-        <CommandBinding Command="{x:Static local:AppCommands.Pause}"        Executed="OnPause"     CanExecute="CanPause"/>
-        <CommandBinding Command="{x:Static local:AppCommands.Stop}"         Executed="OnStop"      CanExecute="CanStop"/>
-        <CommandBinding Command="{x:Static local:AppCommands.About}"        Executed="OnAbout"/>
+        <CommandBinding Command="{x:Static local:AppCommands.NewSolution}"   Executed="OnNewSolution"/>
+        <CommandBinding Command="{x:Static local:AppCommands.OpenSolution}"  Executed="OnOpenSolution"/>
+        <CommandBinding Command="{x:Static local:AppCommands.NewEngine}"     Executed="OnNewEngine"/>
+        <CommandBinding Command="{x:Static local:AppCommands.SaveSolution}"  Executed="OnSaveSolution"   CanExecute="CanSave"/>
+        <CommandBinding Command="{x:Static local:AppCommands.SaveSolutionAs}" Executed="OnSaveAs"         CanExecute="CanSaveAs"/>
+        <CommandBinding Command="{x:Static local:AppCommands.AutoRun}"       Executed="OnAutoRun"        CanExecute="CanRun"/>
+        <CommandBinding Command="{x:Static local:AppCommands.DebugMode}"     Executed="OnDebugMode"      CanExecute="CanRun"/>
+        <CommandBinding Command="{x:Static local:AppCommands.Pause}"         Executed="OnPause"          CanExecute="CanPause"/>
+        <CommandBinding Command="{x:Static local:AppCommands.Stop}"          Executed="OnStop"           CanExecute="CanStop"/>
+        <CommandBinding Command="{x:Static local:AppCommands.About}"         Executed="OnAbout"/>
     </Window.CommandBindings>
 
     <Window.InputBindings>
         <KeyBinding Command="{x:Static local:AppCommands.NewSolution}"  Key="N" Modifiers="Ctrl"/>
         <KeyBinding Command="{x:Static local:AppCommands.OpenSolution}" Key="O" Modifiers="Ctrl"/>
+        <KeyBinding Command="{x:Static local:AppCommands.SaveSolution}" Key="S" Modifiers="Ctrl"/>
         <KeyBinding Command="{x:Static local:AppCommands.AutoRun}"      Key="F5"/>
         <KeyBinding Command="{x:Static local:AppCommands.DebugMode}"    Key="F6"/>
         <KeyBinding Command="{x:Static local:AppCommands.Pause}"        Key="F7"/>
@@ -43,8 +46,18 @@
                           Command="{x:Static local:AppCommands.OpenSolution}"
                           InputGestureText="Ctrl+O"/>
                 <Separator/>
+                <MenuItem Header="保存(_S)"
+                          Command="{x:Static local:AppCommands.SaveSolution}"
+                          InputGestureText="Ctrl+S"/>
+                <MenuItem Header="另存为(_A)..."
+                          Command="{x:Static local:AppCommands.SaveSolutionAs}"/>
+                <Separator/>
                 <MenuItem Header="新建引擎(_E)"
                           Command="{x:Static local:AppCommands.NewEngine}"/>
+                <Separator/>
+                <MenuItem x:Name="MenuRecentProjects" Header="最近的项目(_R)">
+                    <MenuItem Header="（无记录）" IsEnabled="False" x:Name="NoRecentItem"/>
+                </MenuItem>
                 <Separator/>
                 <MenuItem Header="退出(_X)" Click="OnExit"/>
             </MenuItem>

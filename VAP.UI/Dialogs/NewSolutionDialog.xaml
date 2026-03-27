@@ -1,0 +1,77 @@
+<Window x:Class="VAP.UI.Dialogs.NewSolutionDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="新建解决方案"
+        Width="480" Height="220"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        Background="#FF2D2D30">
+
+    <Window.Resources>
+        <Style TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#FFDDDDDD"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="FontSize" Value="12"/>
+        </Style>
+        <Style TargetType="TextBox">
+            <Setter Property="Background"   Value="#FF3F3F46"/>
+            <Setter Property="Foreground"   Value="#FFDDDDDD"/>
+            <Setter Property="BorderBrush"  Value="#FF555555"/>
+            <Setter Property="Padding"      Value="4,2"/>
+            <Setter Property="FontSize"     Value="12"/>
+            <Setter Property="Height"       Value="26"/>
+        </Style>
+        <Style TargetType="Button">
+            <Setter Property="Height"       Value="28"/>
+            <Setter Property="Padding"      Value="16,0"/>
+            <Setter Property="FontSize"     Value="12"/>
+            <Setter Property="Background"   Value="#FF3F3F46"/>
+            <Setter Property="Foreground"   Value="#FFDDDDDD"/>
+            <Setter Property="BorderBrush"  Value="#FF555555"/>
+            <Setter Property="Cursor"       Value="Hand"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="12"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="12"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="80"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="8"/>
+            <ColumnDefinition Width="70"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- 项目名称 -->
+        <TextBlock Grid.Row="0" Grid.Column="0" Text="项目名称"/>
+        <TextBox   Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="3"
+                   x:Name="NameBox" Text="新建解决方案"/>
+
+        <!-- 保存位置 -->
+        <TextBlock Grid.Row="2" Grid.Column="0" Text="保存位置"/>
+        <TextBox   Grid.Row="2" Grid.Column="1"
+                   x:Name="PathBox" IsReadOnly="True"/>
+        <Button    Grid.Row="2" Grid.Column="3"
+                   Content="浏览..." Click="OnBrowse"/>
+
+        <!-- 分隔 -->
+        <Separator Grid.Row="4" Grid.ColumnSpan="4" Background="#FF555555"/>
+
+        <!-- 按钮行 -->
+        <StackPanel Grid.Row="6" Grid.ColumnSpan="4"
+                    Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button x:Name="OkButton" Content="确定" Width="72" Margin="0,0,8,0"
+                    IsDefault="True" Click="OnOk"
+                    Background="#FF007ACC" Foreground="White" BorderThickness="0"/>
+            <Button Content="取消" Width="72"
+                    IsCancel="True" Click="OnCancel"/>
+        </StackPanel>
+    </Grid>
+</Window>

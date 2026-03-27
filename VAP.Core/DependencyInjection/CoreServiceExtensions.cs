@@ -11,6 +11,7 @@ public static class CoreServiceExtensions
     {
         services.AddSingleton<IMessageBus>(MessageBus.Default);
         services.AddSingleton<SolutionManager>();
+        services.AddSingleton<RecentProjectsManager>();
         return services;
     }
 }

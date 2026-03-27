@@ -1,61 +1,324 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 using VAP.Core.Messaging;
 using VAP.Core.Messaging.Messages;
+using VAP.Core.Solution;
+using VAP.Core.Solution.Models;
+using VAP.PluginHost;
+using VAP.UI.Dialogs;
 
 namespace VAP.UI
 {
     public partial class MainWindow : Window
     {
-        private RunState _runState  = RunState.Stopped;
+        private RunState _runState   = RunState.Stopped;
         private double   _zoomFactor = 1.0;
-        private readonly IMessageBus _bus = MessageBus.Default;
 
-        public MainWindow()
+        private readonly IMessageBus          _bus;
+        private readonly SolutionManager      _solution;
+        private readonly RecentProjectsManager _recent;
+
+        public MainWindow(IMessageBus bus, SolutionManager solution, RecentProjectsManager recent)
         {
             InitializeComponent();
             Width  = SystemParameters.PrimaryScreenWidth  * 0.9;
             Height = SystemParameters.PrimaryScreenHeight * 0.9;
 
-            // 订阅日志消息 — 任意模块发布 LogMessage 都会显示到日志面板
+            _bus      = bus;
+            _solution = solution;
+            _recent   = recent;
+
+            // 消息总线订阅
             _bus.Subscribe<LogMessage>(OnLogMessage);
-            // 订阅运行状态变更
             _bus.Subscribe<RunStateMessage>(OnRunStateMessage);
+
+            // 解决方案事件订阅
+            _solution.SolutionChanged  += OnSolutionChanged;
+            _solution.SolutionModified += OnSolutionModified;
+
+            // 最近项目变更
+            _recent.Changed += (_, _) => RefreshRecentMenu();
+            _recent.PruneNonExistent();
+            RefreshRecentMenu();
 
             _bus.Publish(new LogMessage { Source = "UI", Content = "系统启动" });
         }
 
-        // ─────────────────────────── 文件 ───────────────────────────
+        // ─────────────────────────── 文件：新建 ─────────────────────────────
 
-        private void OnNewSolution(object sender, ExecutedRoutedEventArgs e)
+        private async void OnNewSolution(object sender, ExecutedRoutedEventArgs e)
         {
-            SetStatus("新建解决方案...");
-            AddLog("新建解决方案");
-        }
+            if (!ConfirmCloseDirty()) return;
 
-        private void OnOpenSolution(object sender, ExecutedRoutedEventArgs e)
-        {
-            var dlg = new OpenFileDialog
+            var dlg = new NewSolutionDialog { Owner = this };
+            if (dlg.ShowDialog() != true) return;
+
+            var solution = _solution.New(dlg.ProjectName);
+            try
             {
-                Title  = "打开解决方案",
-                Filter = "VAP 解决方案 (*.vap)|*.vap|所有文件 (*.*)|*.*"
-            };
-            if (dlg.ShowDialog() == true)
+                await _solution.SaveAsAsync(dlg.FilePath);
+                _recent.Add(dlg.FilePath, dlg.ProjectName);
+                AddLog($"新建解决方案: {dlg.FilePath}");
+            }
+            catch (Exception ex)
             {
-                SetStatus($"已打开: {System.IO.Path.GetFileName(dlg.FileName)}");
-                AddLog($"打开解决方案: {dlg.FileName}");
+                AddLog($"[错误] 保存失败: {ex.Message}", LogLevel.Error);
             }
         }
 
-        private void OnNewEngine(object sender, ExecutedRoutedEventArgs e)
+        // ─────────────────────────── 文件：打开 ─────────────────────────────
+
+        private async void OnOpenSolution(object sender, ExecutedRoutedEventArgs e)
         {
-            SetStatus("新建引擎...");
-            AddLog("新建引擎");
+            if (!ConfirmCloseDirty()) return;
+
+            var dlg = new OpenFileDialog
+            {
+                Title  = "打开解决方案",
+                Filter = SolutionManager.FileFilter
+            };
+            if (dlg.ShowDialog() != true) return;
+
+            await OpenFileAsync(dlg.FileName);
         }
 
-        private void OnExit(object sender, RoutedEventArgs e) => Close();
+        private async Task OpenFileAsync(string path)
+        {
+            try
+            {
+                var solution = await _solution.OpenAsync(path);
+                _recent.Add(path, solution.Name);
+                AddLog($"已打开: {path}");
+            }
+            catch (SolutionException ex)
+            {
+                MessageBox.Show(this, ex.Message, "打开失败", MessageBoxButton.OK, MessageBoxImage.Error);
+                _recent.Remove(path);   // 文件损坏时从最近列表移除
+                AddLog($"[错误] {ex.Message}", LogLevel.Error);
+            }
+        }
+
+        // ─────────────────────────── 文件：保存 ─────────────────────────────
+
+        private void CanSave(object sender, CanExecuteRoutedEventArgs e)
+            => e.CanExecute = _solution.Current != null && _solution.IsDirty;
+
+        private void CanSaveAs(object sender, CanExecuteRoutedEventArgs e)
+            => e.CanExecute = _solution.Current != null;
+
+        private async void OnSaveSolution(object sender, ExecutedRoutedEventArgs e)
+        {
+            if (_solution.Current == null) return;
+
+            if (_solution.Current.FilePath == null)
+            {
+                // 从未保存过，转为另存为
+                OnSaveAs(sender, e);
+                return;
+            }
+            try
+            {
+                await _solution.SaveAsync();
+                AddLog("已保存");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "保存失败", MessageBoxButton.OK, MessageBoxImage.Error);
+                AddLog($"[错误] 保存失败: {ex.Message}", LogLevel.Error);
+            }
+        }
+
+        private async void OnSaveAs(object sender, ExecutedRoutedEventArgs e)
+        {
+            if (_solution.Current == null) return;
+
+            var dlg = new SaveFileDialog
+            {
+                Title      = "另存为",
+                Filter     = SolutionManager.FileFilter,
+                FileName   = _solution.Current.Name,
+                DefaultExt = SolutionManager.FileExtension
+            };
+            if (dlg.ShowDialog(this) != true) return;
+
+            try
+            {
+                await _solution.SaveAsAsync(dlg.FileName);
+                _recent.Add(dlg.FileName, _solution.Current.Name);
+                AddLog($"已另存为: {dlg.FileName}");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "另存为失败", MessageBoxButton.OK, MessageBoxImage.Error);
+                AddLog($"[错误] 另存为失败: {ex.Message}", LogLevel.Error);
+            }
+        }
+
+        // ─────────────────────────── 解决方案事件 ────────────────────────────
+
+        private void OnSolutionChanged(object? sender, SolutionFile? solution)
+        {
+            Dispatcher.InvokeAsync(() =>
+            {
+                UpdateTitle();
+                RefreshSolutionTree(solution);
+            });
+        }
+
+        private void OnSolutionModified(object? sender, EventArgs e)
+            => Dispatcher.InvokeAsync(UpdateTitle);
+
+        private void UpdateTitle()
+        {
+            if (_solution.Current == null)
+            {
+                Title = "VAP - 视觉算法平台";
+                return;
+            }
+            var dirty = _solution.IsDirty ? "●" : "";
+            var file  = _solution.Current.FilePath is not null
+                ? $" — {System.IO.Path.GetFileName(_solution.Current.FilePath)}"
+                : " — 未保存";
+            Title = $"{dirty}{_solution.Current.Name}{file}  VAP";
+        }
+
+        // ─────────────────────────── 解决方案树 ──────────────────────────────
+
+        private void RefreshSolutionTree(SolutionFile? solution)
+        {
+            SolutionTree.Items.Clear();
+            if (solution == null) return;
+
+            var root = new TreeViewItem
+            {
+                Header     = $"📁 {solution.Name}",
+                IsExpanded = true
+            };
+
+            foreach (var engine in solution.Engines)
+            {
+                var engineNode = new TreeViewItem
+                {
+                    Header     = $"⚙ {engine.Name}",
+                    IsExpanded = true
+                };
+
+                // 相机节点
+                var cam = solution.Cameras.FirstOrDefault(c => c.Id == engine.CameraId);
+                if (cam != null)
+                    engineNode.Items.Add(new TreeViewItem { Header = $"📷 {cam.Name}" });
+
+                // 画面节点
+                foreach (var view in engine.Views)
+                {
+                    var viewNode = new TreeViewItem { Header = $"🖼 {view.Name}" };
+                    foreach (var algo in view.AlgorithmChain)
+                        viewNode.Items.Add(new TreeViewItem { Header = $"   🔬 {algo.Name}" });
+                    engineNode.Items.Add(viewNode);
+                }
+
+                root.Items.Add(engineNode);
+            }
+
+            // 通讯节点
+            if (solution.Communications.Count > 0)
+            {
+                var commNode = new TreeViewItem { Header = "📡 通讯" };
+                foreach (var c in solution.Communications)
+                    commNode.Items.Add(new TreeViewItem { Header = $"  {c.Name} ({c.Type})" });
+                root.Items.Add(commNode);
+            }
+
+            // 算法工厂节点
+            root.Items.Add(new TreeViewItem { Header = "🏭 算法工厂" });
+
+            SolutionTree.Items.Add(root);
+        }
+
+        // ─────────────────────────── 最近项目 ────────────────────────────────
+
+        private void RefreshRecentMenu()
+        {
+            Dispatcher.InvokeAsync(() =>
+            {
+                MenuRecentProjects.Items.Clear();
+
+                if (_recent.Items.Count == 0)
+                {
+                    MenuRecentProjects.Items.Add(new MenuItem
+                        { Header = "（无记录）", IsEnabled = false });
+                    return;
+                }
+
+                int index = 1;
+                foreach (var entry in _recent.Items)
+                {
+                    var item = new MenuItem
+                    {
+                        Header  = $"_{index++}  {entry.Name}   {entry.Path}",
+                        ToolTip = entry.Path,
+                        Tag     = entry.Path
+                    };
+                    var capturedPath = entry.Path;
+                    item.Click += async (_, _) => await OpenFileAsync(capturedPath);
+                    MenuRecentProjects.Items.Add(item);
+                }
+
+                MenuRecentProjects.Items.Add(new Separator());
+                var clearItem = new MenuItem { Header = "清除最近记录(_C)" };
+                clearItem.Click += (_, _) => _recent.Clear();
+                MenuRecentProjects.Items.Add(clearItem);
+            });
+        }
+
+        // ─────────────────────────── 窗口关闭 ────────────────────────────────
+
+        protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+        {
+            if (!ConfirmCloseDirty()) e.Cancel = true;
+            base.OnClosing(e);
+        }
+
+        /// <summary>若有未保存修改，提示用户；返回 false 表示用户取消操作</summary>
+        private bool ConfirmCloseDirty()
+        {
+            if (!_solution.IsDirty) return true;
+            var name = _solution.Current?.Name ?? "解决方案";
+            var result = MessageBox.Show(
+                this,
+                $"「{name}」有未保存的更改，是否保存？",
+                "未保存的更改",
+                MessageBoxButton.YesNoCancel,
+                MessageBoxImage.Question);
+
+            if (result == MessageBoxResult.Cancel) return false;
+            if (result == MessageBoxResult.Yes)
+            {
+                if (_solution.Current?.FilePath != null)
+                {
+                    Task.Run(async () => await _solution.SaveAsync()).Wait();
+                }
+                else
+                {
+                    // 无文件路径时弹出另存为对话框（必须在 UI 线程）
+                    var dlg = new SaveFileDialog
+                    {
+                        Title      = "另存为",
+                        Filter     = SolutionManager.FileFilter,
+                        FileName   = _solution.Current?.Name ?? "解决方案",
+                        DefaultExt = SolutionManager.FileExtension
+                    };
+                    if (dlg.ShowDialog(this) == true)
+                        Task.Run(async () => await _solution.SaveAsAsync(dlg.FileName)).Wait();
+                    else
+                        return false;   // 用户取消另存为 → 取消关闭
+                }
+            }
+            return true;
+        }
 
         // ─────────────────────────── 视图 ───────────────────────────
 
@@ -109,6 +372,21 @@ namespace VAP.UI
             AddLog("已停止");
         }
 
+        private void OnNewEngine(object sender, ExecutedRoutedEventArgs e)
+        {
+            if (_solution.Current == null)
+            {
+                MessageBox.Show(this, "请先新建或打开解决方案。", "提示",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            var engine = new EngineConfig { Name = $"引擎{_solution.Current.Engines.Count + 1}" };
+            _solution.Current.Engines.Add(engine);
+            _solution.MarkDirty();
+            RefreshSolutionTree(_solution.Current);
+            AddLog($"新建引擎: {engine.Name}");
+        }
+
         // ─────────────────────────── 插件 ───────────────────────────
 
         private void OnPluginManager(object sender, RoutedEventArgs e)
@@ -129,10 +407,12 @@ namespace VAP.UI
 
         private void OnAbout(object sender, ExecutedRoutedEventArgs e)
         {
-            MessageBox.Show(
+            MessageBox.Show(this,
                 "VAP - 视觉算法平台\n版本: 1.0.0\n\n苏州元数制导智能科技有限公司",
                 "关于 VAP", MessageBoxButton.OK, MessageBoxImage.Information);
         }
+
+        private void OnExit(object sender, RoutedEventArgs e) => Close();
 
         // ─────────────────────────── 图像预览 ───────────────────────────
 
@@ -169,30 +449,27 @@ namespace VAP.UI
                 SetStatus($"已加载: {System.IO.Path.GetFileName(dlg.FileName)}");
                 AddLog($"打开图像: {dlg.FileName}");
             }
-            catch (Exception ex)
-            {
-                AddLog($"[错误] 打开图像失败: {ex.Message}");
-            }
+            catch (Exception ex) { AddLog($"[错误] 打开图像失败: {ex.Message}", LogLevel.Error); }
         }
 
         private void OnFitImage(object sender, RoutedEventArgs e)
         {
             if (PreviewImage.Source == null) return;
-            PreviewImage.Width  = double.NaN;
-            PreviewImage.Height = double.NaN;
+            PreviewImage.Width   = double.NaN;
+            PreviewImage.Height  = double.NaN;
             PreviewImage.Stretch = System.Windows.Media.Stretch.Uniform;
-            ImageZoomText.Text  = "缩放: 适应";
+            ImageZoomText.Text   = "缩放: 适应";
         }
 
         private void OnActualSize(object sender, RoutedEventArgs e)
         {
             if (PreviewImage.Source is BitmapSource bmp)
             {
-                PreviewImage.Width  = bmp.PixelWidth;
-                PreviewImage.Height = bmp.PixelHeight;
+                PreviewImage.Width   = bmp.PixelWidth;
+                PreviewImage.Height  = bmp.PixelHeight;
                 PreviewImage.Stretch = System.Windows.Media.Stretch.None;
                 _zoomFactor = 1.0;
-                ImageZoomText.Text  = "缩放: 100%";
+                ImageZoomText.Text   = "缩放: 100%";
             }
         }
 
@@ -200,8 +477,8 @@ namespace VAP.UI
         {
             if (PreviewImage.Source is not BitmapSource bmp) return;
             var pt = e.GetPosition(PreviewImage);
-            int x = (int)(pt.X / PreviewImage.ActualWidth  * bmp.PixelWidth);
-            int y = (int)(pt.Y / PreviewImage.ActualHeight * bmp.PixelHeight);
+            int x  = (int)(pt.X / PreviewImage.ActualWidth  * bmp.PixelWidth);
+            int y  = (int)(pt.Y / PreviewImage.ActualHeight * bmp.PixelHeight);
             if (x >= 0 && x < bmp.PixelWidth && y >= 0 && y < bmp.PixelHeight)
                 ImageCoordText.Text = $"坐标: ({x}, {y})";
         }
@@ -225,29 +502,22 @@ namespace VAP.UI
 
         // ─────────────────────────── 算法 ───────────────────────────
 
-        private void OnLoadAlgorithm(object sender, RoutedEventArgs e)
-        {
-            AddLog("加载算法 (待实现)");
-        }
+        private void OnLoadAlgorithm(object sender, RoutedEventArgs e) => AddLog("加载算法 (待实现)");
 
         private void OnRemoveAlgorithm(object sender, RoutedEventArgs e)
         {
-            if (AlgorithmList.SelectedItem != null)
-            {
-                AddLog($"移除算法: {AlgorithmList.SelectedItem}");
-                AlgorithmList.Items.Remove(AlgorithmList.SelectedItem);
-            }
+            if (AlgorithmList.SelectedItem == null) return;
+            AddLog($"移除算法: {AlgorithmList.SelectedItem}");
+            AlgorithmList.Items.Remove(AlgorithmList.SelectedItem);
         }
 
         // ─────────────────────────── 日志 ───────────────────────────
 
         private void OnClearLog(object sender, RoutedEventArgs e) => LogList.Items.Clear();
 
-        /// <summary>通过消息总线发布日志（任何模块均可调用同样的总线方法）</summary>
         private void AddLog(string msg, LogLevel level = LogLevel.Info)
             => _bus.Publish(new LogMessage { Source = "UI", Content = msg, Level = level });
 
-        /// <summary>总线订阅回调 — 在 UI 线程追加到日志列表</summary>
         private void OnLogMessage(LogMessage msg)
         {
             Dispatcher.InvokeAsync(() =>
@@ -265,7 +535,6 @@ namespace VAP.UI
             });
         }
 
-        /// <summary>总线订阅回调 — 更新状态栏运行状态</summary>
         private void OnRunStateMessage(RunStateMessage msg)
         {
             Dispatcher.InvokeAsync(() =>
