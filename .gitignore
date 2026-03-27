@@ -4,9 +4,5 @@
 
 /.vs
 /.vscode
-/Vap.Algo.Badt.Fi/obj
-/VAP_TEST/bin/Debug/net8.0
-/VAP_TEST/obj
-/Vap.Algo.Badt.Fi/bin/Debug/netstandard2.0
-/VAP.UI/bin/Debug/net8.0-windows
-/VAP.UI/obj
+**/bin/
+**/obj/
