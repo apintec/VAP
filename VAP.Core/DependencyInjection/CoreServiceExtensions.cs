@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using VAP.Core.Camera;
 using VAP.Core.Config;
 using VAP.Core.Messaging;
 using VAP.Core.Solution;
@@ -14,6 +15,7 @@ public static class CoreServiceExtensions
         services.AddSingleton<SolutionManager>();
         services.AddSingleton<RecentProjectsManager>();
         services.AddSingleton<AppSettingsManager>();
+        services.AddSingleton<CameraManager>();
         return services;
     }
 }

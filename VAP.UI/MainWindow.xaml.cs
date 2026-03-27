@@ -2,8 +2,10 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Microsoft.Win32;
+using VAP.Core.Camera;
 using VAP.Core.Config;
 using VAP.Core.Messaging;
 using VAP.Core.Messaging.Messages;
@@ -19,13 +21,21 @@ namespace VAP.UI
         private RunState _runState   = RunState.Stopped;
         private double   _zoomFactor = 1.0;
 
+        // 相机枚举列表（与 CameraSelector 下拉框保持同步）
+        private List<CameraDeviceInfo> _cameraInfos = new();
+        // FPS 统计
+        private long     _lastFpsFrameIndex = -1;
+        private DateTime _lastFpsTime       = DateTime.Now;
+
         private readonly IMessageBus           _bus;
         private readonly SolutionManager       _solution;
         private readonly RecentProjectsManager _recent;
         private readonly AppSettingsManager    _appSettings;
+        private readonly CameraManager         _camera;
 
         public MainWindow(IMessageBus bus, SolutionManager solution,
-                          RecentProjectsManager recent, AppSettingsManager appSettings)
+                          RecentProjectsManager recent, AppSettingsManager appSettings,
+                          CameraManager camera)
         {
             InitializeComponent();
 
@@ -33,6 +43,7 @@ namespace VAP.UI
             _solution    = solution;
             _recent      = recent;
             _appSettings = appSettings;
+            _camera      = camera;
 
             // 加载应用设置（窗口位置、面板布局等）
             _appSettings.Load();
@@ -40,17 +51,21 @@ namespace VAP.UI
             // 消息总线订阅
             _bus.Subscribe<LogMessage>(OnLogMessage);
             _bus.Subscribe<RunStateMessage>(OnRunStateMessage);
+            _bus.Subscribe<CameraFrameMessage>(OnCameraFrame);
 
             // 解决方案事件订阅
             _solution.SolutionChanged  += OnSolutionChanged;
             _solution.SolutionModified += OnSolutionModified;
+
+            // 相机状态变化
+            _camera.StateChanged += (_, _) => Dispatcher.InvokeAsync(UpdateCameraStatus);
 
             // 最近项目变更
             _recent.Changed += (_, _) => RefreshRecentMenu();
             _recent.PruneNonExistent();
             RefreshRecentMenu();
 
-            // 窗口加载完成后应用布局（需要在 Loaded 后才能设 ColumnWidth）
+            // 窗口加载完成后应用布局 + 枚举相机
             Loaded += OnWindowLoaded;
 
             _bus.Publish(new LogMessage { Source = "UI", Content = "系统启动" });
@@ -61,6 +76,7 @@ namespace VAP.UI
         private void OnWindowLoaded(object sender, RoutedEventArgs e)
         {
             ApplySettings(_appSettings.Current);
+            EnumerateCameras();
         }
 
         /// <summary>将持久化设置应用到 UI（窗口位置、列宽、面板可见性）</summary>
@@ -708,7 +724,9 @@ namespace VAP.UI
                 base.OnClosing(e);
                 return;
             }
-            SaveSettings();   // 仅在真正关闭时才保存布局
+            // 停止相机采集并断开（fire-and-forget，等待最多 2s）
+            Task.Run(() => _camera.DisconnectAsync()).Wait(2000);
+            SaveSettings();
             base.OnClosing(e);
         }
 
@@ -796,10 +814,11 @@ namespace VAP.UI
             AddLog("已暂停");
         }
 
-        private void OnStop(object sender, ExecutedRoutedEventArgs e)
+        private async void OnStop(object sender, ExecutedRoutedEventArgs e)
         {
             _runState = RunState.Stopped;
             UpdateRunState(RunStateKind.Stopped);
+            await _camera.StopContinuousAsync();   // 同时停止连续采集
             AddLog("已停止");
         }
 
@@ -841,18 +860,151 @@ namespace VAP.UI
 
         private void OnExit(object sender, RoutedEventArgs e) => Close();
 
-        // ─────────────────────────── 图像预览 ───────────────────────────
+        // ─────────────────────────── 相机枚举 & 连接 ───────────────────────
 
-        private void OnGrabOnce(object sender, RoutedEventArgs e)
+        private void EnumerateCameras()
         {
-            SetStatus("单次采集...");
-            AddLog("单拍");
+            _cameraInfos = _camera.Enumerate().ToList();
+            CameraSelector.Items.Clear();
+            foreach (var info in _cameraInfos)
+                CameraSelector.Items.Add(info.ToString());
+
+            if (_cameraInfos.Count > 0)
+                CameraSelector.SelectedIndex = 0;
+
+            UpdateCameraStatus();
         }
 
-        private void OnLiveToggle(object sender, RoutedEventArgs e)
+        private void OnCameraSelectorChanged(object sender, SelectionChangedEventArgs e)
         {
-            SetStatus("连拍切换...");
-            AddLog("连拍切换");
+            var idx = CameraSelector.SelectedIndex;
+            CamInfoText.Text = idx >= 0 && idx < _cameraInfos.Count
+                ? _cameraInfos[idx].Name
+                : "请先选择相机";
+        }
+
+        private async void OnCameraConnect(object sender, RoutedEventArgs e)
+        {
+            if (_camera.Active?.IsConnected == true)
+            {
+                await _camera.DisconnectAsync();
+                AddLog("相机已断开");
+            }
+            else
+            {
+                var idx = CameraSelector.SelectedIndex;
+                if (idx < 0 || idx >= _cameraInfos.Count)
+                {
+                    MessageBox.Show(this, "请先在下拉框中选择相机。", "提示",
+                        MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+                var ok = await _camera.ConnectAsync(_cameraInfos[idx]);
+                AddLog(ok ? $"已连接: {_cameraInfos[idx].Name}" : "相机连接失败");
+            }
+        }
+
+        /// <summary>根据 CameraManager 当前状态刷新连接栏 UI</summary>
+        private void UpdateCameraStatus()
+        {
+            var connected = _camera.Active?.IsConnected == true;
+            var live      = _camera.IsLive;
+
+            // 连接按钮
+            BtnConnect.Content    = connected ? "断开" : "连接";
+            BtnConnect.Background = connected
+                ? new SolidColorBrush(Color.FromRgb(0x8B, 0x1A, 0x1A))
+                : new SolidColorBrush(Color.FromRgb(0x00, 0x7A, 0xCC));
+
+            // 状态点
+            CamStatusDot.Fill = connected
+                ? (live ? new SolidColorBrush(Color.FromRgb(0x4E, 0xC9, 0x4E))   // 绿：采集中
+                        : new SolidColorBrush(Color.FromRgb(0xDD, 0xAA, 0x00)))  // 黄：已连接但空闲
+                : new SolidColorBrush(Color.FromRgb(0x55, 0x55, 0x55));           // 灰：未连接
+
+            CamStatusText.Text = connected
+                ? (live ? $"采集中  |  {_camera.Active!.Width}×{_camera.Active.Height}" : "已连接（空闲）")
+                : "未连接";
+
+            // 连拍按钮文字
+            BtnLive.Content = live ? "停止" : "连拍";
+
+            // 同步 CamInfoText
+            if (_camera.Active != null)
+                CamInfoText.Text = _camera.Active.Name;
+        }
+
+        // ─────────────────────────── 图像预览 ───────────────────────────
+
+        private async void OnGrabOnce(object sender, RoutedEventArgs e)
+        {
+            if (_camera.Active?.IsConnected != true)
+            {
+                SetStatus("请先连接相机");
+                return;
+            }
+            SetStatus("单次采集...");
+            var frame = await _camera.GrabOnceAsync();
+            if (frame != null)
+                AddLog($"单拍  |  {frame.Width}×{frame.Height}  帧号:{frame.FrameIndex}");
+        }
+
+        private async void OnLiveToggle(object sender, RoutedEventArgs e)
+        {
+            if (_camera.Active?.IsConnected != true)
+            {
+                SetStatus("请先连接相机");
+                return;
+            }
+            if (_camera.IsLive)
+            {
+                await _camera.StopContinuousAsync();
+                AddLog("连续采集已停止");
+            }
+            else
+            {
+                await _camera.StartContinuousAsync();
+                AddLog("连续采集已启动");
+            }
+        }
+
+        /// <summary>相机帧到达回调（运行在消息总线线程，需 Dispatcher 切换到 UI 线程）</summary>
+        private void OnCameraFrame(CameraFrameMessage msg)
+        {
+            // FPS 计算（每秒更新一次状态栏）
+            var now = DateTime.Now;
+            var dt  = (now - _lastFpsTime).TotalSeconds;
+            if (dt >= 1.0 && _lastFpsFrameIndex >= 0)
+            {
+                var fps = (msg.FrameIndex - _lastFpsFrameIndex) / dt;
+                _lastFpsTime       = now;
+                _lastFpsFrameIndex = msg.FrameIndex;
+                Dispatcher.InvokeAsync(() => SetStatus($"FPS: {fps:F0}  帧号: {msg.FrameIndex}"));
+            }
+            else if (_lastFpsFrameIndex < 0)
+            {
+                _lastFpsTime       = now;
+                _lastFpsFrameIndex = msg.FrameIndex;
+            }
+
+            // 渲染帧（切换到 UI 线程，使用 Render 优先级避免积压）
+            Dispatcher.InvokeAsync(() => RenderFrame(msg),
+                System.Windows.Threading.DispatcherPriority.Render);
+        }
+
+        private void RenderFrame(CameraFrameMessage msg)
+        {
+            var fmt    = msg.PixelFormat == "Rgb24" ? PixelFormats.Rgb24 : PixelFormats.Gray8;
+            var stride = msg.PixelFormat == "Rgb24" ? msg.Width * 3 : msg.Width;
+
+            var bmp = BitmapSource.Create(msg.Width, msg.Height, 96, 96,
+                fmt, null, msg.FrameData, stride);
+            bmp.Freeze();
+
+            PreviewImage.Source = bmp;
+            ImageSizeText.Text  = $"尺寸: {msg.Width}×{msg.Height}";
+            CheckerBoard.Width  = msg.Width;
+            CheckerBoard.Height = msg.Height;
         }
 
         private void OnOpenLocalImage(object sender, RoutedEventArgs e)
@@ -884,7 +1036,7 @@ namespace VAP.UI
             if (PreviewImage.Source == null) return;
             PreviewImage.Width   = double.NaN;
             PreviewImage.Height  = double.NaN;
-            PreviewImage.Stretch = System.Windows.Media.Stretch.Uniform;
+            PreviewImage.Stretch = Stretch.Uniform;
             ImageZoomText.Text   = "缩放: 适应";
         }
 
@@ -894,7 +1046,7 @@ namespace VAP.UI
             {
                 PreviewImage.Width   = bmp.PixelWidth;
                 PreviewImage.Height  = bmp.PixelHeight;
-                PreviewImage.Stretch = System.Windows.Media.Stretch.None;
+                PreviewImage.Stretch = Stretch.None;
                 _zoomFactor = 1.0;
                 ImageZoomText.Text   = "缩放: 100%";
             }
@@ -923,13 +1075,19 @@ namespace VAP.UI
 
         private void OnApplyCameraParams(object sender, RoutedEventArgs e)
         {
-            // 将 UI 值写回解决方案模型，触发脏标记
+            // 应用到实时相机
+            if (double.TryParse(ExposureBox.Text, out var exp))
+                _camera.ApplyExposure(exp);
+            if (double.TryParse(GainBox.Text, out var gain))
+                _camera.ApplyGain(gain);
+
+            // 写回解决方案模型，触发脏标记
             if (_solution.Current?.Cameras is { Count: > 0 } cameras)
             {
-                var cam = cameras[0];   // 暂用第一个相机，后续改为按选中引擎匹配
-                cam.Params["exposureUs"]      = ExposureBox.Text;
-                cam.Params["gainDb"]          = GainBox.Text;
-                cam.Params["triggerFreqHz"]   = FreqBox.Text;
+                var cam = cameras[0];
+                cam.Params["exposureUs"]    = ExposureBox.Text;
+                cam.Params["gainDb"]        = GainBox.Text;
+                cam.Params["triggerFreqHz"] = FreqBox.Text;
                 _solution.MarkDirty();
             }
 

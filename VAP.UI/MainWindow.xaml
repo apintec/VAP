@@ -247,17 +247,16 @@
                                        VerticalAlignment="Center"/>
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"
                                         HorizontalAlignment="Right">
-                                <ComboBox x:Name="CameraSelector" Width="120" Height="22"
+                                <ComboBox x:Name="CameraSelector" Width="140" Height="22"
                                           ToolTip="选择相机" FontSize="11"
-                                          IsEditable="False">
-                                    <ComboBoxItem Content="模拟相机" IsSelected="True"/>
-                                </ComboBox>
+                                          IsEditable="False"
+                                          SelectionChanged="OnCameraSelectorChanged"/>
                                 <Button x:Name="BtnGrab" Content="单拍" Width="42" Height="22"
                                         Margin="4,0,0,0" FontSize="11"
-                                        Click="OnGrabOnce" ToolTip="单次采集"/>
+                                        Click="OnGrabOnce" ToolTip="单次采集（需先连接相机）"/>
                                 <Button x:Name="BtnLive" Content="连拍" Width="42" Height="22"
                                         Margin="2,0,0,0" FontSize="11"
-                                        Click="OnLiveToggle" ToolTip="连续采集"/>
+                                        Click="OnLiveToggle" ToolTip="连续采集 / 停止连拍"/>
                                 <Separator Margin="4,0"/>
                                 <Button Content="📂" Width="26" Height="22"
                                         ToolTip="打开本地图像" Click="OnOpenLocalImage"
@@ -411,77 +410,132 @@
 
                         <!-- Tab 2: 相机参数 -->
                         <TabItem Header="相机参数">
-                            <ScrollViewer Background="#FF1E1E1E"
-                                          VerticalScrollBarVisibility="Auto">
-                                <StackPanel Margin="8">
-                                    <StackPanel.Resources>
-                                        <Style TargetType="TextBlock">
-                                            <Setter Property="Foreground" Value="#FFAAAAAA"/>
-                                            <Setter Property="FontSize"   Value="11"/>
-                                            <Setter Property="Margin"     Value="0,6,0,2"/>
-                                        </Style>
-                                        <Style TargetType="Slider">
-                                            <Setter Property="Margin" Value="0,0,0,4"/>
-                                        </Style>
-                                    </StackPanel.Resources>
+                            <DockPanel Background="#FF1E1E1E">
 
-                                    <TextBlock Text="曝光时间 (μs)"/>
-                                    <DockPanel>
-                                        <TextBox x:Name="ExposureBox" DockPanel.Dock="Right"
-                                                 Width="60" Text="10000" FontSize="11"
-                                                 Background="#FF3F3F46" Foreground="#FFDDDDDD"
-                                                 BorderBrush="#FF555555"/>
-                                        <Slider x:Name="ExposureSlider" Minimum="100" Maximum="100000"
-                                                Value="10000" TickFrequency="1000"
-                                                ValueChanged="OnExposureChanged"/>
-                                    </DockPanel>
+                                <!-- 相机连接栏 -->
+                                <Border DockPanel.Dock="Top"
+                                        Background="#FF2D2D30" Padding="8,6"
+                                        BorderBrush="#FF3F3F46" BorderThickness="0,0,0,1">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="5"/>
+                                            <RowDefinition Height="Auto"/>
+                                        </Grid.RowDefinitions>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="8"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
 
-                                    <TextBlock Text="增益 (dB)"/>
-                                    <DockPanel>
-                                        <TextBox x:Name="GainBox" DockPanel.Dock="Right"
-                                                 Width="60" Text="0" FontSize="11"
-                                                 Background="#FF3F3F46" Foreground="#FFDDDDDD"
-                                                 BorderBrush="#FF555555"/>
-                                        <Slider x:Name="GainSlider" Minimum="0" Maximum="24"
-                                                Value="0" TickFrequency="1"
-                                                ValueChanged="OnGainChanged"/>
-                                    </DockPanel>
+                                        <!-- 当前选中相机名称 -->
+                                        <TextBlock Grid.Row="0" Grid.Column="0"
+                                                   x:Name="CamInfoText"
+                                                   Text="请先选择相机" FontSize="11"
+                                                   Foreground="#FFAAAAAA"
+                                                   VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis"/>
 
-                                    <TextBlock Text="触发频率 (Hz)"/>
-                                    <DockPanel>
-                                        <TextBox x:Name="FreqBox" DockPanel.Dock="Right"
-                                                 Width="60" Text="10" FontSize="11"
-                                                 Background="#FF3F3F46" Foreground="#FFDDDDDD"
-                                                 BorderBrush="#FF555555"/>
-                                        <Slider x:Name="FreqSlider" Minimum="1" Maximum="60"
-                                                Value="10" TickFrequency="1"
-                                                ValueChanged="OnFreqChanged"/>
-                                    </DockPanel>
+                                        <!-- 连接 / 断开按钮 -->
+                                        <Button Grid.Row="0" Grid.Column="2"
+                                                x:Name="BtnConnect"
+                                                Content="连接" Width="60" Height="24"
+                                                FontSize="11"
+                                                Background="#FF007ACC" Foreground="White"
+                                                BorderThickness="0" Cursor="Hand"
+                                                Click="OnCameraConnect"/>
 
-                                    <Separator Margin="0,8" Background="#FF3F3F46"/>
+                                        <!-- 状态指示 -->
+                                        <StackPanel Grid.Row="2" Grid.ColumnSpan="3"
+                                                    Orientation="Horizontal"
+                                                    VerticalAlignment="Center">
+                                            <Ellipse x:Name="CamStatusDot"
+                                                     Width="8" Height="8" Fill="#FF555555"
+                                                     VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                            <TextBlock x:Name="CamStatusText"
+                                                       Text="未连接" FontSize="11"
+                                                       Foreground="#FF888888"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
 
-                                    <TextBlock Text="触发模式"/>
-                                    <ComboBox Background="#FF3F3F46" Foreground="#FFDDDDDD"
-                                              BorderBrush="#FF555555" FontSize="11">
-                                        <ComboBoxItem Content="软触发" IsSelected="True"/>
-                                        <ComboBoxItem Content="硬触发"/>
-                                        <ComboBoxItem Content="连续"/>
-                                    </ComboBox>
+                                <!-- 参数滑块区（可滚动） -->
+                                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                    <StackPanel Margin="8">
+                                        <StackPanel.Resources>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="#FFAAAAAA"/>
+                                                <Setter Property="FontSize"   Value="11"/>
+                                                <Setter Property="Margin"     Value="0,6,0,2"/>
+                                            </Style>
+                                            <Style TargetType="Slider">
+                                                <Setter Property="Margin" Value="0,0,0,4"/>
+                                            </Style>
+                                        </StackPanel.Resources>
 
-                                    <TextBlock Text="像素格式"/>
-                                    <ComboBox Background="#FF3F3F46" Foreground="#FFDDDDDD"
-                                              BorderBrush="#FF555555" FontSize="11">
-                                        <ComboBoxItem Content="Mono8" IsSelected="True"/>
-                                        <ComboBoxItem Content="BayerRG8"/>
-                                        <ComboBoxItem Content="RGB8"/>
-                                    </ComboBox>
+                                        <TextBlock Text="曝光时间 (μs)"/>
+                                        <DockPanel>
+                                            <TextBox x:Name="ExposureBox" DockPanel.Dock="Right"
+                                                     Width="60" Text="10000" FontSize="11"
+                                                     Background="#FF3F3F46" Foreground="#FFDDDDDD"
+                                                     BorderBrush="#FF555555"/>
+                                            <Slider x:Name="ExposureSlider"
+                                                    Minimum="100" Maximum="100000" Value="10000"
+                                                    TickFrequency="1000"
+                                                    ValueChanged="OnExposureChanged"/>
+                                        </DockPanel>
 
-                                    <Button Content="应用参数" Margin="0,12,0,0"
-                                            Height="28" Background="#FF007ACC"
-                                            Foreground="White" BorderThickness="0"
-                                            Click="OnApplyCameraParams"/>
-                                </StackPanel>
-                            </ScrollViewer>
+                                        <TextBlock Text="增益 (dB)"/>
+                                        <DockPanel>
+                                            <TextBox x:Name="GainBox" DockPanel.Dock="Right"
+                                                     Width="60" Text="0" FontSize="11"
+                                                     Background="#FF3F3F46" Foreground="#FFDDDDDD"
+                                                     BorderBrush="#FF555555"/>
+                                            <Slider x:Name="GainSlider"
+                                                    Minimum="0" Maximum="24" Value="0"
+                                                    TickFrequency="1"
+                                                    ValueChanged="OnGainChanged"/>
+                                        </DockPanel>
+
+                                        <TextBlock Text="触发频率 (Hz)"/>
+                                        <DockPanel>
+                                            <TextBox x:Name="FreqBox" DockPanel.Dock="Right"
+                                                     Width="60" Text="10" FontSize="11"
+                                                     Background="#FF3F3F46" Foreground="#FFDDDDDD"
+                                                     BorderBrush="#FF555555"/>
+                                            <Slider x:Name="FreqSlider"
+                                                    Minimum="1" Maximum="60" Value="10"
+                                                    TickFrequency="1"
+                                                    ValueChanged="OnFreqChanged"/>
+                                        </DockPanel>
+
+                                        <Separator Margin="0,8" Background="#FF3F3F46"/>
+
+                                        <TextBlock Text="触发模式"/>
+                                        <ComboBox x:Name="TriggerModeBox"
+                                                  Background="#FF3F3F46" Foreground="#FFDDDDDD"
+                                                  BorderBrush="#FF555555" FontSize="11">
+                                            <ComboBoxItem Content="软触发" IsSelected="True"/>
+                                            <ComboBoxItem Content="硬触发"/>
+                                            <ComboBoxItem Content="连续"/>
+                                        </ComboBox>
+
+                                        <TextBlock Text="像素格式"/>
+                                        <ComboBox x:Name="PixelFormatBox"
+                                                  Background="#FF3F3F46" Foreground="#FFDDDDDD"
+                                                  BorderBrush="#FF555555" FontSize="11">
+                                            <ComboBoxItem Content="Mono8" IsSelected="True"/>
+                                            <ComboBoxItem Content="BayerRG8"/>
+                                            <ComboBoxItem Content="RGB8"/>
+                                        </ComboBox>
+
+                                        <Button Content="应用参数" Margin="0,12,0,0"
+                                                Height="28" Background="#FF007ACC"
+                                                Foreground="White" BorderThickness="0"
+                                                Click="OnApplyCameraParams"/>
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </DockPanel>
                         </TabItem>
 
                         <!-- Tab 3: 算法加载 -->
