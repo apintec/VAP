@@ -19,6 +19,8 @@ namespace VAP.UI
         public MainWindow()
         {
             InitializeComponent();
+            Width = SystemParameters.PrimaryScreenWidth * 0.9;
+            Height = SystemParameters.PrimaryScreenHeight * 0.9;
         }
     }
 }
