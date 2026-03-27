@@ -1,7 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
 using VAP.Algorithm.DependencyInjection;
 using VAP.Communication.DependencyInjection;
+using VAP.Core.Camera;
 using VAP.Core.DependencyInjection;
+using VAP.Core.Interfaces;
 using VAP.VisionEngine.DependencyInjection;
 
 namespace VAP.PluginHost;
@@ -40,11 +42,17 @@ public static class AppHost
 
         _services = services.BuildServiceProvider();
 
-        // 启动后立即加载插件目录
-        var loader = _services.GetRequiredService<PluginLoader>();
+        // ── 加载 Plugins/ 目录中的插件 DLL ────────────────────────
+        var loader    = _services.GetRequiredService<PluginLoader>();
         var pluginDir = Path.Combine(AppContext.BaseDirectory, "Plugins");
         loader.LoadFromDirectory(pluginDir);
         loader.InitializeAll();
+
+        // ── 将 DLL 加载的相机插件注册到 CameraManager ─────────────
+        // （DI 静态注册的插件已在构造时注入；DLL 插件需动态追加）
+        var cameraManager = _services.GetRequiredService<CameraManager>();
+        foreach (var plugin in loader.Plugins.Values.OfType<ICameraPlugin>())
+            cameraManager.RegisterPlugin(plugin);
 
         return _services;
     }
