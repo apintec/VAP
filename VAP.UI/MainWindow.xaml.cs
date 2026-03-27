@@ -14,6 +14,8 @@ using VAP.Core.Solution;
 using VAP.Core.Solution.Models;
 using VAP.PluginHost;
 using VAP.UI.Dialogs;
+using VAP.UI.Panels;
+using VAP.VisionEngine;
 
 namespace VAP.UI
 {
@@ -27,15 +29,19 @@ namespace VAP.UI
         private long     _lastFpsFrameIndex = -1;
         private DateTime _lastFpsTime       = DateTime.Now;
 
-        private readonly IMessageBus           _bus;
-        private readonly SolutionManager       _solution;
-        private readonly RecentProjectsManager _recent;
-        private readonly AppSettingsManager    _appSettings;
-        private readonly CameraManager         _camera;
+        private readonly IMessageBus              _bus;
+        private readonly SolutionManager          _solution;
+        private readonly RecentProjectsManager    _recent;
+        private readonly AppSettingsManager       _appSettings;
+        private readonly CameraManager            _camera;
+        private readonly EngineRuntimeManager     _engineMgr;
+
+        private readonly EngineConfigPanel _enginePanel = new();
+        private readonly ViewConfigPanel   _viewPanel   = new();
 
         public MainWindow(IMessageBus bus, SolutionManager solution,
                           RecentProjectsManager recent, AppSettingsManager appSettings,
-                          CameraManager camera)
+                          CameraManager camera, EngineRuntimeManager engineMgr)
         {
             InitializeComponent();
 
@@ -44,6 +50,11 @@ namespace VAP.UI
             _recent      = recent;
             _appSettings = appSettings;
             _camera      = camera;
+            _engineMgr   = engineMgr;
+
+            _enginePanel.Changed += (_, _) => _solution.MarkDirty();
+            _viewPanel.Changed   += (_, _) => _solution.MarkDirty();
+            SolutionTree.SelectedItemChanged += OnTreeSelectionChanged;
 
             // 加载应用设置（窗口位置、面板布局等）
             _appSettings.Load();
@@ -335,7 +346,7 @@ namespace VAP.UI
             node.MouseDoubleClick += (s, e) =>
             {
                 if (!IsDirectClick(s, e)) return;
-                RightTabControl.SelectedIndex = 1;   // 相机参数 Tab
+                RightTabControl.SelectedIndex = 4;   // 属性 Tab
                 e.Handled = true;
             };
 
@@ -374,7 +385,7 @@ namespace VAP.UI
             node.MouseDoubleClick += (s, e) =>
             {
                 if (!IsDirectClick(s, e)) return;
-                RightTabControl.SelectedIndex = 2;   // 算法 Tab
+                RightTabControl.SelectedIndex = 4;   // 属性 Tab
                 e.Handled = true;
             };
 
@@ -452,6 +463,41 @@ namespace VAP.UI
             if (isDestructive) item.Foreground = System.Windows.Media.Brushes.Tomato;
             item.Click += (s, _) => handler(s);
             menu.Items.Add(item);
+        }
+
+        // ─────────────────────────── 树选中 → 属性面板 ───────────────────────
+
+        private void OnTreeSelectionChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
+        {
+            if (SolutionTree.SelectedItem is not TreeViewItem selected) return;
+            if (selected.Tag is not TreeNodeTag tag) return;
+            LoadPropertiesPanel(tag);
+        }
+
+        private void LoadPropertiesPanel(TreeNodeTag tag)
+        {
+            switch (tag.Kind)
+            {
+                case TreeNodeKind.Engine:
+                {
+                    var engine = FindEngine(tag.Id);
+                    if (engine is null) return;
+                    _enginePanel.Load(engine, _camera.Enumerate());
+                    PropertiesContent.Content = _enginePanel;
+                    break;
+                }
+                case TreeNodeKind.View:
+                {
+                    var (_, view) = FindView(tag.ParentId!, tag.Id);
+                    if (view is null) return;
+                    _viewPanel.Load(view, _camera.Enumerate());
+                    PropertiesContent.Content = _viewPanel;
+                    break;
+                }
+                default:
+                    // 其他节点不切换内容
+                    break;
+            }
         }
 
         // ─────────────────────────── 树键盘交互 ──────────────────────────────

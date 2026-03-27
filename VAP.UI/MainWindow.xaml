@@ -5,6 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:VAP.UI"
         xmlns:controls="clr-namespace:VAP.UI.Controls"
+        xmlns:panels="clr-namespace:VAP.UI.Panels"
         mc:Ignorable="d"
         Title="VAP - 视觉算法平台"
         WindowStartupLocation="CenterScreen"
@@ -511,7 +512,7 @@
                             </DockPanel>
                         </TabItem>
 
-                        <!-- Tab 4: 日志 -->
+                        <!-- Tab 4: 日志 (index 3) -->
                         <TabItem Header="日志">
                             <DockPanel Background="#FF1E1E1E">
                                 <Border DockPanel.Dock="Top" Background="#FF2D2D30" Padding="4">
@@ -533,6 +534,12 @@
                                     </ListBox.Resources>
                                 </ListBox>
                             </DockPanel>
+                        </TabItem>
+
+                        <!-- Tab 5: 属性 (index 4) — 引擎/画面配置面板 -->
+                        <TabItem Header="属性">
+                            <ContentControl x:Name="PropertiesContent"
+                                            Background="#FF1E1E1E"/>
                         </TabItem>
 
                     </TabControl>

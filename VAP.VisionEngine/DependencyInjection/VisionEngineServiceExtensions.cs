@@ -10,6 +10,10 @@ public static class VisionEngineServiceExtensions
     {
         // 引擎列表（后续可动态注册多引擎）
         services.AddSingleton<IEnumerable<IVisionEngine>>(sp => sp.GetServices<IVisionEngine>());
+
+        // 引擎运行时管理器
+        services.AddSingleton<EngineRuntimeManager>();
+
         return services;
     }
 }
