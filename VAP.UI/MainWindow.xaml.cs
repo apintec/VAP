@@ -269,51 +269,397 @@ namespace VAP.UI
         {
             SolutionTree.Items.Clear();
             if (solution == null) return;
+            SolutionTree.Items.Add(BuildSolutionNode(solution));
+        }
 
-            var root = new TreeViewItem
+        private TreeViewItem BuildSolutionNode(SolutionFile sol)
+        {
+            var node = MakeNode($"📁 {sol.Name}", TreeNodeKind.Solution, sol.Name);
+            node.IsExpanded = true;
+            node.MouseDoubleClick += (s, e) =>
             {
-                Header     = $"📁 {solution.Name}",
-                IsExpanded = true
+                if (!IsDirectClick(s, e)) return;
+                RightTabControl.SelectedIndex = 0;
+                e.Handled = true;
             };
+            var cm = new ContextMenu();
+            AddCmItem(cm, "新建引擎",  _ => CmdAddEngine());
+            cm.Items.Add(new Separator());
+            AddCmItem(cm, "重命名",    _ => CmdRenameSolution());
+            node.ContextMenu = cm;
 
-            foreach (var engine in solution.Engines)
-            {
-                var engineNode = new TreeViewItem
-                {
-                    Header     = $"⚙ {engine.Name}",
-                    IsExpanded = true
-                };
-
-                // 相机节点
-                var cam = solution.Cameras.FirstOrDefault(c => c.Id == engine.CameraId);
-                if (cam != null)
-                    engineNode.Items.Add(new TreeViewItem { Header = $"📷 {cam.Name}" });
-
-                // 画面节点
-                foreach (var view in engine.Views)
-                {
-                    var viewNode = new TreeViewItem { Header = $"🖼 {view.Name}" };
-                    foreach (var algo in view.AlgorithmChain)
-                        viewNode.Items.Add(new TreeViewItem { Header = $"   🔬 {algo.Name}" });
-                    engineNode.Items.Add(viewNode);
-                }
-
-                root.Items.Add(engineNode);
-            }
+            foreach (var engine in sol.Engines)
+                node.Items.Add(BuildEngineNode(engine, sol));
 
             // 通讯节点
-            if (solution.Communications.Count > 0)
+            var commRoot = MakeNode("📡 通讯", TreeNodeKind.Communication, "comm");
+            commRoot.MouseDoubleClick += (s, e) => { if (IsDirectClick(s, e)) e.Handled = true; };
+            foreach (var c in sol.Communications)
+                commRoot.Items.Add(MakeNode($"  {c.Name}  ({c.Type})",
+                    TreeNodeKind.Communication, c.Id));
+            node.Items.Add(commRoot);
+
+            // 算法工厂
+            var factory = MakeNode("🏭 算法工厂", TreeNodeKind.AlgoFactory, "factory");
+            factory.MouseDoubleClick += (s, e) =>
             {
-                var commNode = new TreeViewItem { Header = "📡 通讯" };
-                foreach (var c in solution.Communications)
-                    commNode.Items.Add(new TreeViewItem { Header = $"  {c.Name} ({c.Type})" });
-                root.Items.Add(commNode);
+                if (!IsDirectClick(s, e)) return;
+                RightTabControl.SelectedIndex = 2;
+                e.Handled = true;
+            };
+            node.Items.Add(factory);
+
+            return node;
+        }
+
+        private TreeViewItem BuildEngineNode(EngineConfig engine, SolutionFile sol)
+        {
+            var node = MakeNode($"⚙ {engine.Name}", TreeNodeKind.Engine, engine.Id);
+            node.IsExpanded = true;
+            node.MouseDoubleClick += (s, e) =>
+            {
+                if (!IsDirectClick(s, e)) return;
+                RightTabControl.SelectedIndex = 1;   // 相机参数 Tab
+                e.Handled = true;
+            };
+
+            var cm = new ContextMenu();
+            AddCmItem(cm, "新建画面",  _ => CmdAddView(engine.Id));
+            cm.Items.Add(new Separator());
+            AddCmItem(cm, "重命名",    _ => CmdRenameEngine(engine.Id));
+            AddCmItem(cm, "删除引擎",  _ => CmdDeleteEngine(engine.Id), isDestructive: true);
+            node.ContextMenu = cm;
+
+            // 相机子节点
+            var cam = sol.Cameras.FirstOrDefault(c => c.Id == engine.CameraId);
+            if (cam != null)
+            {
+                var camNode = MakeNode($"📷 {cam.Name}", TreeNodeKind.Camera, cam.Id, engine.Id);
+                camNode.MouseDoubleClick += (s, e) =>
+                {
+                    if (!IsDirectClick(s, e)) return;
+                    RightTabControl.SelectedIndex = 1;
+                    e.Handled = true;
+                };
+                node.Items.Add(camNode);
             }
 
-            // 算法工厂节点
-            root.Items.Add(new TreeViewItem { Header = "🏭 算法工厂" });
+            // 画面子节点
+            foreach (var view in engine.Views)
+                node.Items.Add(BuildViewNode(view, engine.Id));
 
-            SolutionTree.Items.Add(root);
+            return node;
+        }
+
+        private TreeViewItem BuildViewNode(ViewConfig view, string engineId)
+        {
+            var node = MakeNode($"🖼 {view.Name}", TreeNodeKind.View, view.Id, engineId);
+            node.IsExpanded = true;
+            node.MouseDoubleClick += (s, e) =>
+            {
+                if (!IsDirectClick(s, e)) return;
+                RightTabControl.SelectedIndex = 2;   // 算法 Tab
+                e.Handled = true;
+            };
+
+            var cm = new ContextMenu();
+            AddCmItem(cm, "新建算法",  _ => CmdAddAlgorithm(engineId, view.Id));
+            cm.Items.Add(new Separator());
+            AddCmItem(cm, "重命名",    _ => CmdRenameView(engineId, view.Id));
+            AddCmItem(cm, "删除画面",  _ => CmdDeleteView(engineId, view.Id), isDestructive: true);
+            node.ContextMenu = cm;
+
+            foreach (var algo in view.AlgorithmChain)
+                node.Items.Add(BuildAlgoNode(algo, engineId, view.Id));
+
+            return node;
+        }
+
+        private TreeViewItem BuildAlgoNode(AlgorithmEntry algo, string engineId, string viewId)
+        {
+            var node = MakeNode($"🔬 {algo.Name}", TreeNodeKind.Algorithm, algo.Id, engineId, viewId);
+            node.MouseDoubleClick += (s, e) =>
+            {
+                if (!IsDirectClick(s, e)) return;
+                RightTabControl.SelectedIndex = 2;
+                e.Handled = true;
+            };
+
+            var cm = new ContextMenu();
+            AddCmItem(cm, "上移",     _ => CmdMoveAlgorithm(engineId, viewId, algo.Id, up: true));
+            AddCmItem(cm, "下移",     _ => CmdMoveAlgorithm(engineId, viewId, algo.Id, up: false));
+            cm.Items.Add(new Separator());
+            AddCmItem(cm, "重命名",   _ => CmdRenameAlgorithm(engineId, viewId, algo.Id));
+            AddCmItem(cm, "删除算法", _ => CmdDeleteAlgorithm(engineId, viewId, algo.Id), isDestructive: true);
+            node.ContextMenu = cm;
+
+            return node;
+        }
+
+        // ─── 树节点工厂 & 辅助 ───
+
+        private static TreeViewItem MakeNode(string header, TreeNodeKind kind,
+            string id, string? parentId = null, string? grandParentId = null)
+        {
+            return new TreeViewItem
+            {
+                Header = header,
+                Tag    = new TreeNodeTag
+                {
+                    Kind          = kind,
+                    Id            = id,
+                    ParentId      = parentId,
+                    GrandParentId = grandParentId
+                }
+            };
+        }
+
+        /// <summary>双击事件仅响应当前节点（阻止冒泡误触父节点）</summary>
+        private static bool IsDirectClick(object sender, MouseButtonEventArgs e)
+            => e.OriginalSource is FrameworkElement fe && IsDescendantOf(fe, (TreeViewItem)sender);
+
+        private static bool IsDescendantOf(DependencyObject child, DependencyObject parent)
+        {
+            var cur = child;
+            while (cur != null)
+            {
+                if (cur == parent) return true;
+                cur = System.Windows.Media.VisualTreeHelper.GetParent(cur);
+            }
+            return false;
+        }
+
+        private static void AddCmItem(ContextMenu menu, string header,
+            Action<object> handler, bool isDestructive = false)
+        {
+            var item = new MenuItem { Header = header };
+            if (isDestructive) item.Foreground = System.Windows.Media.Brushes.Tomato;
+            item.Click += (s, _) => handler(s);
+            menu.Items.Add(item);
+        }
+
+        // ─────────────────────────── 树键盘交互 ──────────────────────────────
+
+        private void OnTreeKeyDown(object sender, KeyEventArgs e)
+        {
+            if (SolutionTree.SelectedItem is not TreeViewItem selected) return;
+            var tag = selected.Tag as TreeNodeTag;
+            if (tag == null) return;
+
+            if (e.Key == Key.F2)
+            {
+                CmdRenameNode(tag);
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Delete)
+            {
+                CmdDeleteNode(tag);
+                e.Handled = true;
+            }
+        }
+
+        private void CmdRenameNode(TreeNodeTag tag)
+        {
+            switch (tag.Kind)
+            {
+                case TreeNodeKind.Solution:    CmdRenameSolution();                                break;
+                case TreeNodeKind.Engine:      CmdRenameEngine(tag.Id);                           break;
+                case TreeNodeKind.View:        CmdRenameView(tag.ParentId!, tag.Id);              break;
+                case TreeNodeKind.Algorithm:   CmdRenameAlgorithm(tag.ParentId!, tag.GrandParentId!, tag.Id); break;
+            }
+        }
+
+        private void CmdDeleteNode(TreeNodeTag tag)
+        {
+            switch (tag.Kind)
+            {
+                case TreeNodeKind.Engine:    CmdDeleteEngine(tag.Id);                                     break;
+                case TreeNodeKind.View:      CmdDeleteView(tag.ParentId!, tag.Id);                        break;
+                case TreeNodeKind.Algorithm: CmdDeleteAlgorithm(tag.ParentId!, tag.GrandParentId!, tag.Id); break;
+            }
+        }
+
+        // ─────────────────────────── CRUD：解决方案 ──────────────────────────
+
+        private void CmdRenameSolution()
+        {
+            if (_solution.Current is null) return;
+            var name = ShowInput("请输入解决方案名称:", "重命名", _solution.Current.Name);
+            if (name is null || name == _solution.Current.Name) return;
+            _solution.Current.Name = name;
+            _solution.MarkDirty();
+            RefreshSolutionTree(_solution.Current);
+            UpdateTitle();
+        }
+
+        // ─────────────────────────── CRUD：引擎 ──────────────────────────────
+
+        private void CmdAddEngine()
+        {
+            if (_solution.Current is null) return;
+            var name = ShowInput("请输入引擎名称:", "新建引擎",
+                $"引擎{_solution.Current.Engines.Count + 1}");
+            if (name is null) return;
+
+            var engine = new EngineConfig { Name = name };
+            _solution.Current.Engines.Add(engine);
+            _solution.MarkDirty();
+            RefreshSolutionTree(_solution.Current);
+            AddLog($"新建引擎: {name}");
+        }
+
+        private void CmdRenameEngine(string engineId)
+        {
+            var engine = FindEngine(engineId);
+            if (engine is null) return;
+            var name = ShowInput("请输入引擎名称:", "重命名", engine.Name);
+            if (name is null || name == engine.Name) return;
+            engine.Name = name;
+            _solution.MarkDirty();
+            RefreshSolutionTree(_solution.Current);
+        }
+
+        private void CmdDeleteEngine(string engineId)
+        {
+            var engine = FindEngine(engineId);
+            if (engine is null) return;
+            if (MessageBox.Show(this, $"确定删除引擎「{engine.Name}」？",
+                    "删除引擎", MessageBoxButton.YesNo, MessageBoxImage.Warning)
+                != MessageBoxResult.Yes) return;
+
+            _solution.Current!.Engines.Remove(engine);
+            _solution.MarkDirty();
+            RefreshSolutionTree(_solution.Current);
+            AddLog($"已删除引擎: {engine.Name}");
+        }
+
+        // ─────────────────────────── CRUD：画面 ──────────────────────────────
+
+        private void CmdAddView(string engineId)
+        {
+            var engine = FindEngine(engineId);
+            if (engine is null) return;
+            var name = ShowInput("请输入画面名称:", "新建画面",
+                $"画面{engine.Views.Count + 1}");
+            if (name is null) return;
+
+            var view = new ViewConfig { Name = name };
+            engine.Views.Add(view);
+            _solution.MarkDirty();
+            RefreshSolutionTree(_solution.Current);
+            AddLog($"新建画面: {name}");
+        }
+
+        private void CmdRenameView(string engineId, string viewId)
+        {
+            var (_, view) = FindView(engineId, viewId);
+            if (view is null) return;
+            var name = ShowInput("请输入画面名称:", "重命名", view.Name);
+            if (name is null || name == view.Name) return;
+            view.Name = name;
+            _solution.MarkDirty();
+            RefreshSolutionTree(_solution.Current);
+        }
+
+        private void CmdDeleteView(string engineId, string viewId)
+        {
+            var (engine, view) = FindView(engineId, viewId);
+            if (engine is null || view is null) return;
+            if (MessageBox.Show(this, $"确定删除画面「{view.Name}」？",
+                    "删除画面", MessageBoxButton.YesNo, MessageBoxImage.Warning)
+                != MessageBoxResult.Yes) return;
+
+            engine.Views.Remove(view);
+            _solution.MarkDirty();
+            RefreshSolutionTree(_solution.Current);
+            AddLog($"已删除画面: {view.Name}");
+        }
+
+        // ─────────────────────────── CRUD：算法 ──────────────────────────────
+
+        private void CmdAddAlgorithm(string engineId, string viewId)
+        {
+            var (_, view) = FindView(engineId, viewId);
+            if (view is null) return;
+            var name = ShowInput("请输入算法名称:", "新建算法",
+                $"算法{view.AlgorithmChain.Count + 1}");
+            if (name is null) return;
+
+            var algo = new AlgorithmEntry { Name = name };
+            view.AlgorithmChain.Add(algo);
+            _solution.MarkDirty();
+            RefreshSolutionTree(_solution.Current);
+            RightTabControl.SelectedIndex = 2;
+            AddLog($"新建算法: {name}");
+        }
+
+        private void CmdRenameAlgorithm(string engineId, string viewId, string algoId)
+        {
+            var (_, _, algo) = FindAlgorithm(engineId, viewId, algoId);
+            if (algo is null) return;
+            var name = ShowInput("请输入算法名称:", "重命名", algo.Name);
+            if (name is null || name == algo.Name) return;
+            algo.Name = name;
+            _solution.MarkDirty();
+            RefreshSolutionTree(_solution.Current);
+        }
+
+        private void CmdDeleteAlgorithm(string engineId, string viewId, string algoId)
+        {
+            var (_, view, algo) = FindAlgorithm(engineId, viewId, algoId);
+            if (view is null || algo is null) return;
+            if (MessageBox.Show(this, $"确定删除算法「{algo.Name}」？",
+                    "删除算法", MessageBoxButton.YesNo, MessageBoxImage.Warning)
+                != MessageBoxResult.Yes) return;
+
+            view.AlgorithmChain.Remove(algo);
+            _solution.MarkDirty();
+            RefreshSolutionTree(_solution.Current);
+            AddLog($"已删除算法: {algo.Name}");
+        }
+
+        private void CmdMoveAlgorithm(string engineId, string viewId, string algoId, bool up)
+        {
+            var (_, view, algo) = FindAlgorithm(engineId, viewId, algoId);
+            if (view is null || algo is null) return;
+
+            var list  = view.AlgorithmChain;
+            var index = list.IndexOf(algo);
+            var newIndex = up ? index - 1 : index + 1;
+            if (newIndex < 0 || newIndex >= list.Count) return;
+
+            list.RemoveAt(index);
+            list.Insert(newIndex, algo);
+            _solution.MarkDirty();
+            RefreshSolutionTree(_solution.Current);
+        }
+
+        // ─────────────────────────── 查找辅助 ────────────────────────────────
+
+        private EngineConfig? FindEngine(string engineId)
+            => _solution.Current?.Engines.FirstOrDefault(e => e.Id == engineId);
+
+        private (EngineConfig? engine, ViewConfig? view) FindView(string engineId, string viewId)
+        {
+            var engine = FindEngine(engineId);
+            return (engine, engine?.Views.FirstOrDefault(v => v.Id == viewId));
+        }
+
+        private (EngineConfig? engine, ViewConfig? view, AlgorithmEntry? algo)
+            FindAlgorithm(string engineId, string viewId, string algoId)
+        {
+            var (engine, view) = FindView(engineId, viewId);
+            return (engine, view, view?.AlgorithmChain.FirstOrDefault(a => a.Id == algoId));
+        }
+
+        // ─────────────────────────── 输入对话框 ──────────────────────────────
+
+        private string? ShowInput(string prompt, string title, string defaultValue = "")
+        {
+            var dlg = new InputDialog(prompt, title, defaultValue) { Owner = this };
+            return dlg.ShowDialog() == true && !string.IsNullOrWhiteSpace(dlg.Value)
+                ? dlg.Value
+                : null;
         }
 
         // ─────────────────────────── 最近项目 ────────────────────────────────
@@ -465,11 +811,7 @@ namespace VAP.UI
                     MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
-            var engine = new EngineConfig { Name = $"引擎{_solution.Current.Engines.Count + 1}" };
-            _solution.Current.Engines.Add(engine);
-            _solution.MarkDirty();
-            RefreshSolutionTree(_solution.Current);
-            AddLog($"新建引擎: {engine.Name}");
+            CmdAddEngine();
         }
 
         // ─────────────────────────── 插件 ───────────────────────────
@@ -656,4 +998,16 @@ namespace VAP.UI
     }
 
     internal enum RunState { Stopped, Running, Debug, Paused }
+
+    internal enum TreeNodeKind { Solution, Engine, Camera, View, Algorithm, Communication, AlgoFactory }
+
+    internal sealed class TreeNodeTag
+    {
+        public TreeNodeKind Kind          { get; init; }
+        public string       Id            { get; init; } = "";
+        /// <summary>Engine Id（View / Camera / Algorithm 用）</summary>
+        public string?      ParentId      { get; init; }
+        /// <summary>View Id（Algorithm 用）</summary>
+        public string?      GrandParentId { get; init; }
+    }
 }

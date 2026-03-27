@@ -211,22 +211,23 @@
                     <!-- 解决方案树形列表 -->
                     <TreeView x:Name="SolutionTree"
                               Background="#FF1E1E1E" BorderThickness="0"
-                              Foreground="#FFDDDDDD" FontSize="12">
+                              Foreground="#FFDDDDDD" FontSize="12"
+                              KeyDown="OnTreeKeyDown">
                         <TreeView.Resources>
                             <Style TargetType="TreeViewItem">
                                 <Setter Property="Foreground" Value="#FFDDDDDD"/>
                                 <Setter Property="Padding"    Value="2,2"/>
                             </Style>
+                            <Style TargetType="ContextMenu">
+                                <Setter Property="Background"  Value="#FF2D2D30"/>
+                                <Setter Property="BorderBrush" Value="#FF555555"/>
+                            </Style>
+                            <Style TargetType="MenuItem">
+                                <Setter Property="Background" Value="#FF2D2D30"/>
+                                <Setter Property="Foreground" Value="#FFDDDDDD"/>
+                            </Style>
                         </TreeView.Resources>
-                        <!-- 示例占位节点，后续由代码动态绑定 -->
-                        <TreeViewItem Header="📁 解决方案" IsExpanded="True">
-                            <TreeViewItem Header="⚙ 引擎 E1" IsExpanded="True">
-                                <TreeViewItem Header="📷 相机"/>
-                                <TreeViewItem Header="🔬 算法树"/>
-                            </TreeViewItem>
-                            <TreeViewItem Header="📡 通讯"/>
-                            <TreeViewItem Header="🏭 算法工厂"/>
-                        </TreeViewItem>
+                        <!-- 节点由代码动态构建 -->
                     </TreeView>
                 </DockPanel>
             </Border>
@@ -349,7 +350,8 @@
                                    Style="{StaticResource PanelHeaderText}"/>
                     </Border>
 
-                    <TabControl Background="#FF252526" BorderThickness="0"
+                    <TabControl x:Name="RightTabControl"
+                                Background="#FF252526" BorderThickness="0"
                                 Foreground="#FFDDDDDD">
                         <TabControl.Resources>
                             <Style TargetType="TabItem">
