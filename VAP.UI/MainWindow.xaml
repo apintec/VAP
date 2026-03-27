@@ -1,12 +1,154 @@
-﻿<Window x:Class="VAP.UI.MainWindow"
+<Window x:Class="VAP.UI.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:VAP.UI"
         mc:Ignorable="d"
-        Title="MainWindow" WindowStartupLocation="CenterScreen" d:DesignHeight="800" d:DesignWidth="1200">
-    <Grid>
+        Title="VAP - 视觉算法平台"
+        WindowStartupLocation="CenterScreen"
+        d:DesignHeight="900" d:DesignWidth="1400">
 
-    </Grid>
+    <Window.CommandBindings>
+        <CommandBinding Command="{x:Static local:AppCommands.NewSolution}"  Executed="OnNewSolution"/>
+        <CommandBinding Command="{x:Static local:AppCommands.OpenSolution}" Executed="OnOpenSolution"/>
+        <CommandBinding Command="{x:Static local:AppCommands.NewEngine}"    Executed="OnNewEngine"/>
+        <CommandBinding Command="{x:Static local:AppCommands.AutoRun}"      Executed="OnAutoRun"   CanExecute="CanRun"/>
+        <CommandBinding Command="{x:Static local:AppCommands.DebugMode}"    Executed="OnDebugMode" CanExecute="CanRun"/>
+        <CommandBinding Command="{x:Static local:AppCommands.Pause}"        Executed="OnPause"     CanExecute="CanPause"/>
+        <CommandBinding Command="{x:Static local:AppCommands.Stop}"         Executed="OnStop"      CanExecute="CanStop"/>
+        <CommandBinding Command="{x:Static local:AppCommands.About}"        Executed="OnAbout"/>
+    </Window.CommandBindings>
+
+    <Window.InputBindings>
+        <KeyBinding Command="{x:Static local:AppCommands.NewSolution}"  Key="N" Modifiers="Ctrl"/>
+        <KeyBinding Command="{x:Static local:AppCommands.OpenSolution}" Key="O" Modifiers="Ctrl"/>
+        <KeyBinding Command="{x:Static local:AppCommands.AutoRun}"      Key="F5"/>
+        <KeyBinding Command="{x:Static local:AppCommands.DebugMode}"    Key="F6"/>
+        <KeyBinding Command="{x:Static local:AppCommands.Pause}"        Key="F7"/>
+        <KeyBinding Command="{x:Static local:AppCommands.Stop}"         Key="F8"/>
+    </Window.InputBindings>
+
+    <DockPanel>
+
+        <!-- ═══════════════════════════ 菜单栏 ═══════════════════════════ -->
+        <Menu DockPanel.Dock="Top" FontSize="13">
+
+            <!-- 文件 -->
+            <MenuItem Header="文件(_F)">
+                <MenuItem Header="新建解决方案(_N)"
+                          Command="{x:Static local:AppCommands.NewSolution}"
+                          InputGestureText="Ctrl+N"/>
+                <MenuItem Header="打开解决方案(_O)"
+                          Command="{x:Static local:AppCommands.OpenSolution}"
+                          InputGestureText="Ctrl+O"/>
+                <Separator/>
+                <MenuItem Header="新建引擎(_E)"
+                          Command="{x:Static local:AppCommands.NewEngine}"/>
+                <Separator/>
+                <MenuItem Header="退出(_X)" Click="OnExit"/>
+            </MenuItem>
+
+            <!-- 视图 -->
+            <MenuItem Header="视图(_V)">
+                <MenuItem Header="解决方案列表" IsCheckable="True" IsChecked="True"
+                          x:Name="MenuViewSolution"/>
+                <MenuItem Header="设备/接口列表" IsCheckable="True" IsChecked="True"
+                          x:Name="MenuViewDevice"/>
+                <MenuItem Header="算法工厂"      IsCheckable="True" IsChecked="True"
+                          x:Name="MenuViewAlgorithm"/>
+                <MenuItem Header="操作面板"       IsCheckable="True" IsChecked="True"
+                          x:Name="MenuViewControl"/>
+                <Separator/>
+                <MenuItem Header="重置布局(_R)" Click="OnResetLayout"/>
+            </MenuItem>
+
+            <!-- 运行 -->
+            <MenuItem Header="运行(_R)">
+                <MenuItem Header="自动运行(_A)"
+                          Command="{x:Static local:AppCommands.AutoRun}"
+                          InputGestureText="F5"/>
+                <MenuItem Header="调试模式(_D)"
+                          Command="{x:Static local:AppCommands.DebugMode}"
+                          InputGestureText="F6"/>
+                <Separator/>
+                <MenuItem Header="暂停(_P)"
+                          Command="{x:Static local:AppCommands.Pause}"
+                          InputGestureText="F7"/>
+                <MenuItem Header="停止(_S)"
+                          Command="{x:Static local:AppCommands.Stop}"
+                          InputGestureText="F8"/>
+            </MenuItem>
+
+            <!-- 插件 -->
+            <MenuItem Header="插件(_P)" x:Name="MenuPlugins">
+                <MenuItem Header="插件管理器(_M)" Click="OnPluginManager"/>
+                <Separator/>
+                <!-- 已加载插件动态填充 -->
+            </MenuItem>
+
+            <!-- 窗口 -->
+            <MenuItem Header="窗口(_W)" x:Name="MenuWindows">
+                <MenuItem Header="层叠(_C)"   Click="OnWindowCascade"/>
+                <MenuItem Header="水平平铺(_H)" Click="OnWindowTileH"/>
+                <MenuItem Header="垂直平铺(_V)" Click="OnWindowTileV"/>
+                <Separator/>
+                <!-- 已打开子窗口动态填充 -->
+            </MenuItem>
+
+            <!-- 帮助 -->
+            <MenuItem Header="帮助(_H)">
+                <MenuItem Header="使用说明(_U)" Click="OnHelp"/>
+                <Separator/>
+                <MenuItem Header="关于 VAP(_A)"
+                          Command="{x:Static local:AppCommands.About}"/>
+            </MenuItem>
+
+        </Menu>
+
+        <!-- ═══════════════════════════ 工具栏 ═══════════════════════════ -->
+        <ToolBarTray DockPanel.Dock="Top">
+            <ToolBar Band="0" BandIndex="0">
+                <Button Command="{x:Static local:AppCommands.NewSolution}"
+                        ToolTip="新建解决方案 (Ctrl+N)" Content="新建"/>
+                <Button Command="{x:Static local:AppCommands.OpenSolution}"
+                        ToolTip="打开解决方案 (Ctrl+O)" Content="打开"/>
+                <Separator/>
+                <Button Command="{x:Static local:AppCommands.AutoRun}"
+                        ToolTip="自动运行 (F5)" Content="▶ 运行"
+                        Foreground="Green"/>
+                <Button Command="{x:Static local:AppCommands.DebugMode}"
+                        ToolTip="调试模式 (F6)" Content="⚙ 调试"/>
+                <Button Command="{x:Static local:AppCommands.Pause}"
+                        ToolTip="暂停 (F7)" Content="⏸ 暂停"
+                        Foreground="DarkOrange"/>
+                <Button Command="{x:Static local:AppCommands.Stop}"
+                        ToolTip="停止 (F8)" Content="■ 停止"
+                        Foreground="Red"/>
+            </ToolBar>
+        </ToolBarTray>
+
+        <!-- ═══════════════════════════ 状态栏 ═══════════════════════════ -->
+        <StatusBar DockPanel.Dock="Bottom" Height="24">
+            <StatusBarItem>
+                <TextBlock x:Name="StatusText" Text="就绪"/>
+            </StatusBarItem>
+            <Separator/>
+            <StatusBarItem>
+                <TextBlock x:Name="RunStateText" Text="● 停止" Foreground="Red"/>
+            </StatusBarItem>
+            <Separator/>
+            <StatusBarItem HorizontalAlignment="Right">
+                <TextBlock x:Name="VersionText" Text="VAP v1.0.0"/>
+            </StatusBarItem>
+        </StatusBar>
+
+        <!-- ═══════════════════════════ 主内容区（占位，后续扩展）═══════════════════════════ -->
+        <Grid x:Name="MainContentGrid" Background="#FF2D2D30">
+            <TextBlock Text="主工作区" Foreground="#FF888888"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                       FontSize="18"/>
+        </Grid>
+
+    </DockPanel>
 </Window>
