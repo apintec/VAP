@@ -135,8 +135,16 @@ public sealed class EngineRuntime
         }
 
         // ── 结果判定 ──────────────────────────────────────────────
-        // 默认策略：链中所有已启用算法均通过 → OK；任意失败 → NG
-        bool isOk = results.Count == 0 || results.All(r => r.IsOk);
+        bool isOk = view.InspectionParams.JudgmentMode switch
+        {
+            "AnyPass" =>
+                results.Count == 0 || results.Any(r => r.IsOk),
+            "ScoreThreshold" =>
+                results.Count == 0 ||
+                results.Average(r => r.Score) >= view.InspectionParams.ScoreThreshold,
+            _ => // AllPass（默认）
+                results.Count == 0 || results.All(r => r.IsOk),
+        };
 
         sw.Stop();
 

@@ -20,4 +20,10 @@ public sealed class GlobalSettings
 
     /// <summary>自动运行时是否显示结果图</summary>
     public bool ShowResultImage { get; set; } = true;
+
+    /// <summary>是否记录检测数据到 CSV 文件</summary>
+    public bool SaveResultEnabled { get; set; } = true;
+
+    /// <summary>CSV 文件保存目录（相对于 .vap 文件所在目录，或绝对路径）</summary>
+    public string ResultSavePath { get; set; } = "vgdata/results";
 }

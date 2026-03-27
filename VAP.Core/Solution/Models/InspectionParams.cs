@@ -18,6 +18,19 @@ public sealed class InspectionParams
     /// <summary>像素格式：Mono8 / BayerRG8 / RGB8</summary>
     public string PixelFormat { get; set; } = "Mono8";
 
-    /// <summary>检测结果判定条件（OK 条件表达式，保留扩展）</summary>
+    /// <summary>
+    /// 判定模式：
+    /// <list type="bullet">
+    ///   <item><term>AllPass</term><description>所有已启用算法均通过 → OK（默认）</description></item>
+    ///   <item><term>AnyPass</term><description>至少一个算法通过 → OK</description></item>
+    ///   <item><term>ScoreThreshold</term><description>所有算法平均评分 ≥ ScoreThreshold → OK</description></item>
+    /// </list>
+    /// </summary>
+    public string JudgmentMode { get; set; } = "AllPass";
+
+    /// <summary>ScoreThreshold 模式下的通过阈值 [0, 1]，默认 0.5</summary>
+    public double ScoreThreshold { get; set; } = 0.5;
+
+    /// <summary>判定结果判定条件（OK 条件表达式，保留扩展）</summary>
     public string? JudgeCondition { get; set; }
 }

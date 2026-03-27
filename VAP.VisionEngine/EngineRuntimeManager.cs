@@ -34,6 +34,7 @@ public sealed class EngineRuntimeManager
     private readonly AlgorithmFactory    _factory;
     private readonly List<EngineRuntime> _runtimes    = new();
     private readonly object              _lock        = new();
+    private int                          _sn          = 0;   // 全局序列号
 
     // ── 调试队列 ─────────────────────────────────────────────────
 
@@ -140,6 +141,9 @@ public sealed class EngineRuntimeManager
     /// </summary>
     public void RebuildRuntimes() => OnSolutionChanged(this, _solution.Current);
 
+    /// <summary>重置全局序列号（开始新的检测会话时调用）</summary>
+    public void ResetSn() => System.Threading.Interlocked.Exchange(ref _sn, 0);
+
     // ── 解决方案变更 → 重建运行时 ─────────────────────────────────
 
     private void OnSolutionChanged(object? sender, SolutionFile? solution)
@@ -224,12 +228,15 @@ public sealed class EngineRuntimeManager
 
     private void OnViewInspected(object? sender, ViewInspectionResult vr)
     {
+        var sn = System.Threading.Interlocked.Increment(ref _sn);
+
         // 转换为通用 InspectionResult 并发布到消息总线
         _bus.Publish(new InspectionResultMessage
         {
             EngineId = vr.EngineId,
             Result   = new InspectionResult
             {
+                Sn               = sn,
                 EngineId         = vr.EngineId,
                 ViewId           = vr.ViewId,
                 ViewName         = vr.ViewName,

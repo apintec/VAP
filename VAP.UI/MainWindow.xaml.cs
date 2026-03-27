@@ -32,6 +32,8 @@ namespace VAP.UI
         // 检测结果统计
         private int _okCount;
         private int _ngCount;
+        // 不良分类统计：defectClass → count
+        private readonly Dictionary<string, int> _defectStats = new();
 
         private readonly IMessageBus              _bus;
         private readonly SolutionManager          _solution;
@@ -885,6 +887,7 @@ namespace VAP.UI
         private void OnAutoRun(object sender, ExecutedRoutedEventArgs e)
         {
             _runState = RunState.Running;
+            _engineMgr.ResetSn();
             _engineMgr.StartAll(EngineRunMode.Auto);
             UpdateRunState(RunStateKind.Started);
             DebugPanel.SetMode("自动模式");
@@ -1219,37 +1222,123 @@ namespace VAP.UI
             var r = msg.Result;
             Dispatcher.InvokeAsync(() =>
             {
-                // 计数器
+                // ── 计数器 ──────────────────────────────────────────
                 if (r.IsOk) _okCount++;
                 else         _ngCount++;
+                var total = _okCount + _ngCount;
                 OkCount.Text    = _okCount.ToString();
                 NgCount.Text    = _ngCount.ToString();
-                TotalCount.Text = (_okCount + _ngCount).ToString();
+                TotalCount.Text = total.ToString();
+                YieldRate.Text  = total > 0 ? $"{_okCount * 100.0 / total:F1}%" : "—";
 
-                // 缺陷摘要
-                var defects = string.Join(", ",
-                    r.AlgorithmResults
-                     .Where(a => !a.IsOk && a.DefectType is not null)
-                     .Select(a => a.DefectType!));
+                // ── 缺陷分类 ─────────────────────────────────────────
+                var defectClass = r.DefectClass ?? string.Empty;
+                if (!r.IsOk && !string.IsNullOrEmpty(defectClass))
+                {
+                    _defectStats.TryGetValue(defectClass, out var cnt);
+                    _defectStats[defectClass] = cnt + 1;
+                    RefreshDefectStats();
+                }
 
-                // 插入结果行（最新在最前）
+                // ── 颜色 ──────────────────────────────────────────────
+                var resultColor = r.IsOk
+                    ? new SolidColorBrush(Color.FromRgb(0x4E, 0xC9, 0x4E))
+                    : new SolidColorBrush(Color.FromRgb(0xE0, 0x52, 0x52));
+
+                // ── 插入结果行（最新在最前）──────────────────────────
                 ResultList.Items.Insert(0, new ResultItem
                 {
-                    Time      = r.Timestamp.ToString("HH:mm:ss.fff"),
-                    Result    = r.IsOk ? "OK" : "NG",
-                    Defect    = defects,
-                    ElapsedMs = $"{r.ElapsedMs:F1}",
-                    IsOk      = r.IsOk
+                    Sn          = r.Sn,
+                    Time        = r.Timestamp.ToString("HH:mm:ss.fff"),
+                    ViewName    = r.ViewName,
+                    Result      = r.IsOk ? "OK" : "NG",
+                    ResultColor = resultColor,
+                    Defect      = defectClass,
+                    ElapsedMs   = $"{r.ElapsedMs:F1}",
+                    IsOk        = r.IsOk
                 });
 
                 // 限制列表长度（最多保留 500 条）
                 while (ResultList.Items.Count > 500)
                     ResultList.Items.RemoveAt(ResultList.Items.Count - 1);
 
-                // 更新图像叠加层
+                // ── 记录器状态提示 ───────────────────────────────────
+                var gs = _solution.Current?.GlobalSettings;
+                RecorderStatusText.Text = gs?.SaveResultEnabled == true
+                    ? "● 记录中"
+                    : "○ 未记录";
+                RecorderStatusText.Foreground = gs?.SaveResultEnabled == true
+                    ? new SolidColorBrush(Color.FromRgb(0x4E, 0xC9, 0x4E))
+                    : new SolidColorBrush(Color.FromRgb(0x55, 0x55, 0x55));
+
+                // ── 更新图像叠加层 ────────────────────────────────────
                 UpdateResultOverlays(r);
             });
         }
+
+        private void RefreshDefectStats()
+        {
+            var ngTotal = _ngCount;
+            DefectStatsList.Items.Clear();
+            foreach (var kv in _defectStats.OrderByDescending(kv => kv.Value))
+            {
+                DefectStatsList.Items.Add(new DefectStatItem
+                {
+                    DefectClass = kv.Key,
+                    Count       = kv.Value,
+                    Ratio       = ngTotal > 0 ? $"{kv.Value * 100.0 / ngTotal:F1}%" : "—",
+                });
+            }
+        }
+
+        private void OnClearResultStats(object sender, RoutedEventArgs e)
+        {
+            _okCount = 0;
+            _ngCount = 0;
+            _defectStats.Clear();
+            OkCount.Text    = "0";
+            NgCount.Text    = "0";
+            TotalCount.Text = "0";
+            YieldRate.Text  = "—";
+            ResultList.Items.Clear();
+            DefectStatsList.Items.Clear();
+            _engineMgr.ResetSn();
+        }
+
+        private void OnExportResultCsv(object sender, RoutedEventArgs e)
+        {
+            if (ResultList.Items.Count == 0)
+            {
+                MessageBox.Show(this, "结果列表为空，无数据可导出。", "提示",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var dlg = new SaveFileDialog
+            {
+                Title      = "导出检测结果",
+                Filter     = "CSV 文件 (*.csv)|*.csv",
+                FileName   = $"results_{DateTime.Now:yyyyMMdd_HHmmss}.csv",
+                DefaultExt = ".csv"
+            };
+            if (dlg.ShowDialog(this) != true) return;
+
+            try
+            {
+                using var writer = new System.IO.StreamWriter(dlg.FileName, false, System.Text.Encoding.UTF8);
+                writer.WriteLine("Sn,时间,画面,结果,缺陷分类,耗时ms");
+                foreach (ResultItem item in ResultList.Items)
+                    writer.WriteLine($"{item.Sn},{item.Time},{CsvEscape(item.ViewName)},{item.Result},{CsvEscape(item.Defect)},{item.ElapsedMs}");
+                AddLog($"结果已导出: {dlg.FileName}");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "导出失败", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private static string CsvEscape(string v)
+            => v.Contains(',') || v.Contains('"') ? $"\"{v.Replace("\"", "\"\"")}\"" : v;
 
         private void UpdateResultOverlays(VAP.Core.Models.InspectionResult r)
         {
@@ -1362,11 +1451,22 @@ namespace VAP.UI
     /// <summary>结果列表行视图模型</summary>
     internal sealed class ResultItem
     {
+        public int    Sn        { get; set; }
         public string Time      { get; set; } = string.Empty;
+        public string ViewName  { get; set; } = string.Empty;
         public string Result    { get; set; } = string.Empty;
+        public Brush  ResultColor { get; set; } = Brushes.White;
         public string Defect    { get; set; } = string.Empty;
         public string ElapsedMs { get; set; } = string.Empty;
         public bool   IsOk      { get; set; }
+    }
+
+    /// <summary>不良分类统计行视图模型</summary>
+    internal sealed class DefectStatItem
+    {
+        public string DefectClass { get; set; } = string.Empty;
+        public int    Count       { get; set; }
+        public string Ratio       { get; set; } = string.Empty;
     }
 
     internal enum TreeNodeKind { Solution, Engine, Camera, View, Algorithm, Communication, AlgoFactory }

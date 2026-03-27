@@ -326,9 +326,11 @@
                         <!-- Tab 1: 检测结果 -->
                         <TabItem Header="检测结果">
                             <DockPanel Background="#FF1E1E1E">
-                                <!-- OK/NG 统计 -->
-                                <Grid DockPanel.Dock="Top" Margin="4">
+
+                                <!-- OK/NG 统计卡片 -->
+                                <Grid DockPanel.Dock="Top" Margin="4,4,4,2">
                                     <Grid.ColumnDefinitions>
+                                        <ColumnDefinition/>
                                         <ColumnDefinition/>
                                         <ColumnDefinition/>
                                         <ColumnDefinition/>
@@ -354,20 +356,88 @@
                                                        FontSize="20" FontWeight="Bold" HorizontalAlignment="Center"/>
                                         </StackPanel>
                                     </Border>
+                                    <Border Grid.Column="3" Background="#FF1A2A3A" Margin="2" Padding="6,4" CornerRadius="4">
+                                        <StackPanel HorizontalAlignment="Center">
+                                            <TextBlock Text="良品率" Foreground="#FF61AFEF" FontWeight="Bold" HorizontalAlignment="Center"/>
+                                            <TextBlock x:Name="YieldRate" Text="—" Foreground="#FF61AFEF"
+                                                       FontSize="20" FontWeight="Bold" HorizontalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Border>
                                 </Grid>
+
+                                <!-- 工具栏 -->
+                                <Border DockPanel.Dock="Top"
+                                        Background="#FF2D2D30"
+                                        BorderBrush="#FF3F3F46" BorderThickness="0,1,0,1"
+                                        Padding="6,4">
+                                    <DockPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Content="导出 CSV" Height="22" FontSize="11"
+                                                    Padding="8,0" BorderThickness="0"
+                                                    Background="#FF007ACC" Foreground="White"
+                                                    Click="OnExportResultCsv" Margin="0,0,4,0"/>
+                                            <Button Content="清空统计" Height="22" FontSize="11"
+                                                    Padding="8,0" BorderThickness="0"
+                                                    Background="#FF3F3F46" Foreground="#FFDDDDDD"
+                                                    Click="OnClearResultStats"/>
+                                        </StackPanel>
+                                        <TextBlock x:Name="RecorderStatusText"
+                                                   DockPanel.Dock="Right"
+                                                   Foreground="#FF555555" FontSize="10"
+                                                   VerticalAlignment="Center"
+                                                   HorizontalAlignment="Right"
+                                                   Text="● 未记录"/>
+                                    </DockPanel>
+                                </Border>
+
+                                <!-- 不良分类统计（折叠区） -->
+                                <Expander DockPanel.Dock="Bottom"
+                                          x:Name="DefectStatsExpander"
+                                          Header="不良分类统计"
+                                          IsExpanded="True"
+                                          Background="#FF252526"
+                                          Foreground="#FFAAAAAA"
+                                          FontSize="11"
+                                          MaxHeight="140"
+                                          BorderBrush="#FF3F3F46" BorderThickness="0,1,0,0">
+                                    <ListView x:Name="DefectStatsList"
+                                              Background="#FF1E1E1E" BorderThickness="0"
+                                              Foreground="#FFDDDDDD" FontSize="11"
+                                              MaxHeight="110">
+                                        <ListView.View>
+                                            <GridView>
+                                                <GridViewColumn Header="缺陷分类" Width="160" DisplayMemberBinding="{Binding DefectClass}"/>
+                                                <GridViewColumn Header="次数"     Width="55"  DisplayMemberBinding="{Binding Count}"/>
+                                                <GridViewColumn Header="占比"     Width="60"  DisplayMemberBinding="{Binding Ratio}"/>
+                                            </GridView>
+                                        </ListView.View>
+                                    </ListView>
+                                </Expander>
+
                                 <!-- 结果列表 -->
                                 <ListView x:Name="ResultList"
                                           Background="#FF1E1E1E" BorderThickness="0"
                                           Foreground="#FFDDDDDD" FontSize="11">
                                     <ListView.View>
                                         <GridView>
+                                            <GridViewColumn Header="序号"   Width="46"  DisplayMemberBinding="{Binding Sn}"/>
                                             <GridViewColumn Header="时间"   Width="80"  DisplayMemberBinding="{Binding Time}"/>
-                                            <GridViewColumn Header="结果"   Width="50"  DisplayMemberBinding="{Binding Result}"/>
-                                            <GridViewColumn Header="缺陷"   Width="80"  DisplayMemberBinding="{Binding Defect}"/>
-                                            <GridViewColumn Header="耗时ms" Width="60"  DisplayMemberBinding="{Binding ElapsedMs}"/>
+                                            <GridViewColumn Header="画面"   Width="72"  DisplayMemberBinding="{Binding ViewName}"/>
+                                            <GridViewColumn Header="结果"   Width="40">
+                                                <GridViewColumn.CellTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock Text="{Binding Result}"
+                                                                   Foreground="{Binding ResultColor}"
+                                                                   FontWeight="SemiBold"/>
+                                                    </DataTemplate>
+                                                </GridViewColumn.CellTemplate>
+                                            </GridViewColumn>
+                                            <GridViewColumn Header="缺陷分类" Width="90"  DisplayMemberBinding="{Binding Defect}"/>
+                                            <GridViewColumn Header="耗时ms"  Width="58"  DisplayMemberBinding="{Binding ElapsedMs}"/>
                                         </GridView>
                                     </ListView.View>
                                 </ListView>
+
                             </DockPanel>
                         </TabItem>
 

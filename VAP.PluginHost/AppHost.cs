@@ -5,6 +5,7 @@ using VAP.Communication.DependencyInjection;
 using VAP.Core.Camera;
 using VAP.Core.DependencyInjection;
 using VAP.Core.Interfaces;
+using VAP.Core.Services;
 using VAP.VisionEngine.DependencyInjection;
 
 namespace VAP.PluginHost;
@@ -45,6 +46,9 @@ public static class AppHost
 
         // ── 注册内置算法 ──────────────────────────────────────────
         AlgorithmServiceExtensions.RegisterDefaults(_services.GetRequiredService<AlgorithmFactory>());
+
+        // ── 激活检测数据记录服务（触发构造函数中的消息总线订阅）────
+        _ = _services.GetRequiredService<InspectionDataRecorder>();
 
         // ── 加载 Plugins/ 目录中的插件 DLL ────────────────────────
         var loader    = _services.GetRequiredService<PluginLoader>();
