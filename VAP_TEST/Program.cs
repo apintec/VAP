@@ -39,9 +39,10 @@ try
     if (tapRet == RESULT_TYPE.ERROR)
         Console.WriteLine($"[Tap] {tapResult.ErrMsg}");
 }
-catch
+catch (Exception ex)
 {
-    // TODO
+    Console.Error.WriteLine($"[ERROR] {ex.Message}");
+    Console.Error.WriteLine(ex);
 }
 finally
 {

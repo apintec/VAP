@@ -681,16 +681,22 @@ namespace VAP.UI
         {
             var (_, view) = FindView(engineId, viewId);
             if (view is null) return;
-            var name = ShowInput("请输入算法名称:", "新建算法",
-                $"算法{view.AlgorithmChain.Count + 1}");
-            if (name is null) return;
 
-            var algo = new AlgorithmEntry { Name = name };
+            var algorithmId = PromptAlgorithmId("新建算法");
+            if (algorithmId is null) return;
+
+            var runtimeAlgorithm = _algoFactory.Create(algorithmId);
+            var algo = new AlgorithmEntry
+            {
+                AlgorithmId = algorithmId,
+                Name        = runtimeAlgorithm?.Name ?? algorithmId
+            };
             view.AlgorithmChain.Add(algo);
             _solution.MarkDirty();
             RefreshSolutionTree(_solution.Current);
             RightTabControl.SelectedIndex = 2;
-            AddLog($"新建算法: {name}");
+            RefreshAlgorithmFactoryList();
+            AddLog($"新建算法: {algo.Name} ({algorithmId})");
         }
 
         private void CmdRenameAlgorithm(string engineId, string viewId, string algoId)
@@ -760,6 +766,29 @@ namespace VAP.UI
             return dlg.ShowDialog() == true && !string.IsNullOrWhiteSpace(dlg.Value)
                 ? dlg.Value
                 : null;
+        }
+
+        private string? PromptAlgorithmId(string title)
+        {
+            var algorithms = _algoFactory.AvailableAlgorithms.OrderBy(x => x).ToList();
+            if (algorithms.Count == 0)
+            {
+                MessageBox.Show(this, "当前没有已注册算法。", title,
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return null;
+            }
+
+            var prompt = "请输入算法 ID。\n\n可用算法:\n" + string.Join("\n", algorithms);
+            var value = ShowInput(prompt, title, algorithms[0]);
+            if (value is null) return null;
+
+            value = value.Trim();
+            if (_algoFactory.Create(value) != null)
+                return value;
+
+            MessageBox.Show(this, $"未找到算法: {value}", title,
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return null;
         }
 
         // ─────────────────────────── 最近项目 ────────────────────────────────
@@ -961,19 +990,112 @@ namespace VAP.UI
 
         private void OnPluginManager(object sender, RoutedEventArgs e)
         {
-            SetStatus("插件管理器 (待实现)");
-            AddLog("打开插件管理器");
+            try
+            {
+                var loader = AppHost.Get<PluginLoader>();
+                var plugins = loader.Plugins.Values
+                    .OrderBy(p => p.Name)
+                    .Select(p => $"{p.Name}  ({p.Id})  v{p.Version}")
+                    .ToList();
+
+                var message = plugins.Count == 0
+                    ? "未从 Plugins 目录加载到外部插件。"
+                    : "已加载插件:\n\n" + string.Join("\n", plugins);
+
+                MessageBox.Show(this, message, "插件管理器",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                SetStatus($"已加载插件: {plugins.Count}");
+                AddLog($"查看插件管理器，已加载 {plugins.Count} 个插件");
+            }
+            catch (Exception ex)
+            {
+                AddLog($"[错误] 打开插件管理器失败: {ex.Message}", LogLevel.Error);
+                MessageBox.Show(this, ex.Message, "插件管理器",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
 
         // ─────────────────────────── 窗口 ───────────────────────────
 
-        private void OnWindowCascade(object sender, RoutedEventArgs e)  => SetStatus("层叠窗口 (待实现)");
-        private void OnWindowTileH(object sender, RoutedEventArgs e)    => SetStatus("水平平铺 (待实现)");
-        private void OnWindowTileV(object sender, RoutedEventArgs e)    => SetStatus("垂直平铺 (待实现)");
+        private void OnWindowCascade(object sender, RoutedEventArgs e)
+            => ArrangeOwnedWindows(WindowLayoutMode.Cascade);
+
+        private void OnWindowTileH(object sender, RoutedEventArgs e)
+            => ArrangeOwnedWindows(WindowLayoutMode.TileHorizontal);
+
+        private void OnWindowTileV(object sender, RoutedEventArgs e)
+            => ArrangeOwnedWindows(WindowLayoutMode.TileVertical);
+
+        private void ArrangeOwnedWindows(WindowLayoutMode mode)
+        {
+            var windows = OwnedWindows.Cast<Window>().Where(w => w.IsVisible).ToList();
+            if (windows.Count == 0)
+            {
+                SetStatus("当前没有可排列的子窗口");
+                return;
+            }
+
+            var left = Left + 24;
+            var top = Top + 80;
+            var width = Math.Max(240, ActualWidth - 80);
+            var height = Math.Max(180, ActualHeight - 140);
+
+            switch (mode)
+            {
+                case WindowLayoutMode.Cascade:
+                    for (var i = 0; i < windows.Count; i++)
+                    {
+                        windows[i].WindowState = WindowState.Normal;
+                        windows[i].Width = Math.Min(640, width);
+                        windows[i].Height = Math.Min(480, height);
+                        windows[i].Left = left + i * 28;
+                        windows[i].Top = top + i * 28;
+                    }
+                    SetStatus($"已层叠 {windows.Count} 个子窗口");
+                    break;
+
+                case WindowLayoutMode.TileHorizontal:
+                    var rowHeight = height / windows.Count;
+                    for (var i = 0; i < windows.Count; i++)
+                    {
+                        windows[i].WindowState = WindowState.Normal;
+                        windows[i].Left = left;
+                        windows[i].Top = top + i * rowHeight;
+                        windows[i].Width = width;
+                        windows[i].Height = rowHeight;
+                    }
+                    SetStatus($"已水平平铺 {windows.Count} 个子窗口");
+                    break;
+
+                case WindowLayoutMode.TileVertical:
+                    var columnWidth = width / windows.Count;
+                    for (var i = 0; i < windows.Count; i++)
+                    {
+                        windows[i].WindowState = WindowState.Normal;
+                        windows[i].Left = left + i * columnWidth;
+                        windows[i].Top = top;
+                        windows[i].Width = columnWidth;
+                        windows[i].Height = height;
+                    }
+                    SetStatus($"已垂直平铺 {windows.Count} 个子窗口");
+                    break;
+            }
+        }
 
         // ─────────────────────────── 帮助 ───────────────────────────
 
-        private void OnHelp(object sender, RoutedEventArgs e) => SetStatus("帮助文档 (待实现)");
+        private void OnHelp(object sender, RoutedEventArgs e)
+        {
+            MessageBox.Show(this,
+                "常用操作:\n\n" +
+                "Ctrl+N 新建解决方案\n" +
+                "Ctrl+O 打开解决方案\n" +
+                "Ctrl+S 保存解决方案\n" +
+                "F5 自动运行，F4 单次执行，F6 调试模式，F10 单步执行\n\n" +
+                "在左侧解决方案树中右键引擎、画面或算法节点，可进行新增、重命名、删除和排序。",
+                "使用说明", MessageBoxButton.OK, MessageBoxImage.Information);
+            SetStatus("已打开使用说明");
+        }
 
         private void OnAbout(object sender, ExecutedRoutedEventArgs e)
         {
@@ -1199,13 +1321,79 @@ namespace VAP.UI
 
         // ─────────────────────────── 算法 ───────────────────────────
 
-        private void OnLoadAlgorithm(object sender, RoutedEventArgs e) => AddLog("加载算法 (待实现)");
+        private void OnLoadAlgorithm(object sender, RoutedEventArgs e)
+        {
+            RefreshAlgorithmFactoryList();
+
+            if (!TryGetSelectedAlgorithmTarget(out var engineId, out var viewId))
+            {
+                MessageBox.Show(this, "请先在左侧解决方案树中选择一个画面或画面下的算法节点。",
+                    "加载算法", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var (_, view) = FindView(engineId, viewId);
+            if (view is null) return;
+
+            var algorithmId = PromptAlgorithmId("加载算法");
+            if (algorithmId is null) return;
+
+            var runtimeAlgorithm = _algoFactory.Create(algorithmId);
+            var entry = new AlgorithmEntry
+            {
+                AlgorithmId = algorithmId,
+                Name        = runtimeAlgorithm?.Name ?? algorithmId
+            };
+
+            view.AlgorithmChain.Add(entry);
+            _solution.MarkDirty();
+            RefreshSolutionTree(_solution.Current);
+            _engineMgr.RebuildRuntimes();
+            RightTabControl.SelectedIndex = 2;
+            AddLog($"加载算法到画面「{view.Name}」: {entry.Name} ({algorithmId})");
+        }
 
         private void OnRemoveAlgorithm(object sender, RoutedEventArgs e)
         {
             if (AlgorithmList.SelectedItem == null) return;
             AddLog($"移除算法: {AlgorithmList.SelectedItem}");
             AlgorithmList.Items.Remove(AlgorithmList.SelectedItem);
+        }
+
+        private void RefreshAlgorithmFactoryList()
+        {
+            AlgorithmList.Items.Clear();
+            foreach (var id in _algoFactory.AvailableAlgorithms.OrderBy(x => x))
+            {
+                var algorithm = _algoFactory.Create(id);
+                AlgorithmList.Items.Add($"{id} - {algorithm?.Name ?? id}");
+            }
+        }
+
+        private bool TryGetSelectedAlgorithmTarget(out string engineId, out string viewId)
+        {
+            engineId = string.Empty;
+            viewId = string.Empty;
+
+            if (SolutionTree.SelectedItem is not TreeViewItem selected ||
+                selected.Tag is not TreeNodeTag tag)
+                return false;
+
+            switch (tag.Kind)
+            {
+                case TreeNodeKind.View:
+                    engineId = tag.ParentId ?? string.Empty;
+                    viewId = tag.Id;
+                    return engineId.Length > 0;
+
+                case TreeNodeKind.Algorithm:
+                    engineId = tag.ParentId ?? string.Empty;
+                    viewId = tag.GrandParentId ?? string.Empty;
+                    return engineId.Length > 0 && viewId.Length > 0;
+
+                default:
+                    return false;
+            }
         }
 
         // ─────────────────────────── 日志 ───────────────────────────
@@ -1447,6 +1635,8 @@ namespace VAP.UI
     }
 
     internal enum RunState { Stopped, Running, Single, Debug, Paused }
+
+    internal enum WindowLayoutMode { Cascade, TileHorizontal, TileVertical }
 
     /// <summary>结果列表行视图模型</summary>
     internal sealed class ResultItem
