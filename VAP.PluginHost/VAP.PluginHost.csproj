@@ -1,10 +1,9 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
     <ProjectReference Include="..\VAP.Core\VAP.Core.csproj" />
     <ProjectReference Include="..\VAP.Algorithm\VAP.Algorithm.csproj" />
-    <ProjectReference Include="..\VAP.VisionEngine\VAP.VisionEngine.csproj" />
-    <ProjectReference Include="..\VAP.Communication\VAP.Communication.csproj" />
+    <ProjectReference Include="..\VAP.Solution\VAP.Solution.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,10 +1,13 @@
-namespace VAP.Core.Models;
+using System.Collections.Generic;
 
-/// <summary>算法执行结果</summary>
-public class AlgorithmResult
+namespace VAP.Core.Models
 {
-    public bool IsOk { get; set; }
-    public string? DefectType { get; set; }
-    public double Score { get; set; }
-    public Dictionary<string, object> Data { get; set; } = new();
+    /// <summary>算法执行结果</summary>
+    public class AlgorithmResult
+    {
+        public bool IsOk { get; set; }
+        public string DefectType { get; set; }
+        public double Score { get; set; }
+        public Dictionary<string, object> Data { get; set; } = new Dictionary<string, object>();
+    }
 }

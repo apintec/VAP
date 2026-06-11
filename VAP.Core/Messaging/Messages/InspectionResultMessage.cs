@@ -1,10 +1,10 @@
 using VAP.Core.Models;
 
-namespace VAP.Core.Messaging.Messages;
-
-/// <summary>视觉引擎完成一次检测时发布</summary>
-public sealed class InspectionResultMessage : MessageBase
+namespace VAP.Core.Messaging.Messages
 {
-    public string           EngineId { get; init; } = string.Empty;
-    public InspectionResult Result   { get; init; } = new();
+    public sealed class InspectionResultMessage : MessageBase
+    {
+        public string EngineId { get; set; } = string.Empty;
+        public InspectionResult Result { get; set; } = new InspectionResult();
+    }
 }

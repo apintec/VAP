@@ -1,12 +1,15 @@
-namespace VAP.Core.Interfaces;
+using System;
 
-/// <summary>通讯接口</summary>
-public interface ICommunication
+namespace VAP.Core.Interfaces
 {
-    string Name { get; }
-    bool IsConnected { get; }
-    bool Connect();
-    void Disconnect();
-    void Send(byte[] data);
-    event EventHandler<byte[]>? DataReceived;
+    /// <summary>通讯接口</summary>
+    public interface ICommunication
+    {
+        string Name { get; }
+        bool IsConnected { get; }
+        bool Connect();
+        void Disconnect();
+        void Send(byte[] data);
+        event EventHandler<byte[]> DataReceived;
+    }
 }

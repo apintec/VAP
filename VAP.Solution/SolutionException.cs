@@ -1,6 +1,5 @@
-namespace VAP.Core.Solution;
+namespace VAP.Solution;
 
-/// <summary>解决方案操作相关异常</summary>
 public sealed class SolutionException : Exception
 {
     public SolutionException(string message) : base(message) { }

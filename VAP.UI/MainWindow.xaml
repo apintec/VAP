@@ -5,24 +5,17 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:VAP.UI"
         xmlns:controls="clr-namespace:VAP.UI.Controls"
-        xmlns:panels="clr-namespace:VAP.UI.Panels"
         mc:Ignorable="d"
-        Title="VAP - 视觉算法平台"
+        Title="VAP - 离线视觉算法分析平台"
         WindowStartupLocation="CenterScreen"
+        WindowState="Maximized"
         d:DesignHeight="900" d:DesignWidth="1400">
 
     <Window.CommandBindings>
         <CommandBinding Command="{x:Static local:AppCommands.NewSolution}"   Executed="OnNewSolution"/>
         <CommandBinding Command="{x:Static local:AppCommands.OpenSolution}"  Executed="OnOpenSolution"/>
-        <CommandBinding Command="{x:Static local:AppCommands.NewEngine}"     Executed="OnNewEngine"/>
         <CommandBinding Command="{x:Static local:AppCommands.SaveSolution}"  Executed="OnSaveSolution"   CanExecute="CanSave"/>
         <CommandBinding Command="{x:Static local:AppCommands.SaveSolutionAs}" Executed="OnSaveAs"         CanExecute="CanSaveAs"/>
-        <CommandBinding Command="{x:Static local:AppCommands.AutoRun}"       Executed="OnAutoRun"        CanExecute="CanRun"/>
-        <CommandBinding Command="{x:Static local:AppCommands.SingleRun}"    Executed="OnSingleRun"      CanExecute="CanRun"/>
-        <CommandBinding Command="{x:Static local:AppCommands.DebugMode}"    Executed="OnDebugMode"      CanExecute="CanRun"/>
-        <CommandBinding Command="{x:Static local:AppCommands.StepForward}"  Executed="OnStepForward"    CanExecute="CanStep"/>
-        <CommandBinding Command="{x:Static local:AppCommands.Pause}"        Executed="OnPause"          CanExecute="CanPause"/>
-        <CommandBinding Command="{x:Static local:AppCommands.Stop}"         Executed="OnStop"           CanExecute="CanStop"/>
         <CommandBinding Command="{x:Static local:AppCommands.About}"        Executed="OnAbout"/>
     </Window.CommandBindings>
 
@@ -30,12 +23,6 @@
         <KeyBinding Command="{x:Static local:AppCommands.NewSolution}"  Key="N" Modifiers="Ctrl"/>
         <KeyBinding Command="{x:Static local:AppCommands.OpenSolution}" Key="O" Modifiers="Ctrl"/>
         <KeyBinding Command="{x:Static local:AppCommands.SaveSolution}" Key="S" Modifiers="Ctrl"/>
-        <KeyBinding Command="{x:Static local:AppCommands.AutoRun}"      Key="F5"/>
-        <KeyBinding Command="{x:Static local:AppCommands.SingleRun}"    Key="F4"/>
-        <KeyBinding Command="{x:Static local:AppCommands.DebugMode}"    Key="F6"/>
-        <KeyBinding Command="{x:Static local:AppCommands.StepForward}"  Key="F10"/>
-        <KeyBinding Command="{x:Static local:AppCommands.Pause}"        Key="F7"/>
-        <KeyBinding Command="{x:Static local:AppCommands.Stop}"         Key="F8"/>
     </Window.InputBindings>
 
     <DockPanel>
@@ -58,9 +45,6 @@
                 <MenuItem Header="另存为(_A)..."
                           Command="{x:Static local:AppCommands.SaveSolutionAs}"/>
                 <Separator/>
-                <MenuItem Header="新建引擎(_E)"
-                          Command="{x:Static local:AppCommands.NewEngine}"/>
-                <Separator/>
                 <MenuItem x:Name="MenuRecentProjects" Header="最近的项目(_R)">
                     <MenuItem Header="（无记录）" IsEnabled="False" x:Name="NoRecentItem"/>
                 </MenuItem>
@@ -72,37 +56,10 @@
             <MenuItem Header="视图(_V)">
                 <MenuItem Header="解决方案列表" IsCheckable="True" IsChecked="True"
                           x:Name="MenuViewSolution"/>
-                <MenuItem Header="设备/接口列表" IsCheckable="True" IsChecked="True"
-                          x:Name="MenuViewDevice"/>
                 <MenuItem Header="算法工厂"      IsCheckable="True" IsChecked="True"
                           x:Name="MenuViewAlgorithm"/>
-                <MenuItem Header="操作面板"       IsCheckable="True" IsChecked="True"
-                          x:Name="MenuViewControl"/>
                 <Separator/>
                 <MenuItem Header="重置布局(_R)" Click="OnResetLayout"/>
-            </MenuItem>
-
-            <!-- 运行 -->
-            <MenuItem Header="运行(_R)">
-                <MenuItem Header="自动运行(_A)"
-                          Command="{x:Static local:AppCommands.AutoRun}"
-                          InputGestureText="F5"/>
-                <MenuItem Header="单次执行(_O)"
-                          Command="{x:Static local:AppCommands.SingleRun}"
-                          InputGestureText="F4"/>
-                <MenuItem Header="调试模式(_D)"
-                          Command="{x:Static local:AppCommands.DebugMode}"
-                          InputGestureText="F6"/>
-                <MenuItem Header="单步执行(_T)"
-                          Command="{x:Static local:AppCommands.StepForward}"
-                          InputGestureText="F10"/>
-                <Separator/>
-                <MenuItem Header="暂停(_P)"
-                          Command="{x:Static local:AppCommands.Pause}"
-                          InputGestureText="F7"/>
-                <MenuItem Header="停止(_S)"
-                          Command="{x:Static local:AppCommands.Stop}"
-                          InputGestureText="F8"/>
             </MenuItem>
 
             <!-- 插件 -->
@@ -110,15 +67,6 @@
                 <MenuItem Header="插件管理器(_M)" Click="OnPluginManager"/>
                 <Separator/>
                 <!-- 已加载插件动态填充 -->
-            </MenuItem>
-
-            <!-- 窗口 -->
-            <MenuItem Header="窗口(_W)" x:Name="MenuWindows">
-                <MenuItem Header="层叠(_C)"   Click="OnWindowCascade"/>
-                <MenuItem Header="水平平铺(_H)" Click="OnWindowTileH"/>
-                <MenuItem Header="垂直平铺(_V)" Click="OnWindowTileV"/>
-                <Separator/>
-                <!-- 已打开子窗口动态填充 -->
             </MenuItem>
 
             <!-- 帮助 -->
@@ -139,23 +87,15 @@
                 <Button Command="{x:Static local:AppCommands.OpenSolution}"
                         ToolTip="打开解决方案 (Ctrl+O)" Content="打开"/>
                 <Separator/>
-                <Button Command="{x:Static local:AppCommands.AutoRun}"
-                        ToolTip="自动运行 — 连续采集检测 (F5)" Content="▶ 自动"
-                        Foreground="Green"/>
-                <Button Command="{x:Static local:AppCommands.SingleRun}"
-                        ToolTip="单次执行 — 执行一次后停止 (F4)" Content="▷ 单次"
-                        Foreground="#FF00CC88"/>
-                <Button Command="{x:Static local:AppCommands.DebugMode}"
-                        ToolTip="调试模式 — 进入单步调试 (F6)" Content="⚙ 调试"/>
-                <Button Command="{x:Static local:AppCommands.StepForward}"
-                        ToolTip="单步执行 — 调试模式下执行下一帧 (F10)" Content="⏭ 单步"
-                        Foreground="#FFE5C07B"/>
-                <Button Command="{x:Static local:AppCommands.Pause}"
-                        ToolTip="暂停 (F7)" Content="⏸ 暂停"
-                        Foreground="DarkOrange"/>
-                <Button Command="{x:Static local:AppCommands.Stop}"
-                        ToolTip="停止 (F8)" Content="■ 停止"
-                        Foreground="Red"/>
+                <Button Content="打开图像" ToolTip="打开单张图像文件" Click="OnOpenLocalImage"/>
+                <Button Content="打开文件夹" ToolTip="打开文件夹批量加载图像" Click="OnOpenImageFolder"/>
+                <Separator/>
+                <Button Content="执行分析" ToolTip="对当前图像执行算法分析" Click="OnRunAnalysis"
+                        Background="#FF007ACC" Foreground="White"/>
+                <Button Content="批量分析" ToolTip="分析文件夹内所有图像" Click="OnBatchAnalysis"
+                        Background="#FF007ACC" Foreground="White"/>
+                <Button Content="停止" ToolTip="停止批量分析" Click="OnStopBatch"
+                        Background="#FF8B1A1A" Foreground="White" x:Name="BtnStopBatch" IsEnabled="False"/>
             </ToolBar>
         </ToolBarTray>
 
@@ -203,7 +143,7 @@
                 <ColumnDefinition x:Name="RightColumn"  Width="310" MinWidth="200"/>
             </Grid.ColumnDefinitions>
 
-            <!-- ───────────── 左栏：解决方案树 ───────────── -->
+            <!-- ───────────── 左栏：解决方案树 + 文件列表 ───────────── -->
             <Border Grid.Column="0" Style="{StaticResource PanelBorder}">
                 <DockPanel>
                     <!-- 标题 -->
@@ -255,48 +195,84 @@
                           Width="4" HorizontalAlignment="Stretch"
                           Background="#FF555555" Cursor="SizeWE"/>
 
-            <!-- ───────────── 中栏：图像预览 ───────────── -->
-            <Border Grid.Column="2" Style="{StaticResource PanelBorder}">
-                <DockPanel>
-                    <!-- 标题 + 工具条 -->
-                    <Border DockPanel.Dock="Top" Style="{StaticResource PanelHeader}">
-                        <DockPanel>
-                            <TextBlock Text="图像预览" Style="{StaticResource PanelHeaderText}"
-                                       VerticalAlignment="Center"/>
-                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"
-                                        HorizontalAlignment="Right">
-                                <ComboBox x:Name="CameraSelector" Width="140" Height="22"
-                                          ToolTip="选择相机" FontSize="11"
-                                          IsEditable="False"
-                                          SelectionChanged="OnCameraSelectorChanged"/>
-                                <Button x:Name="BtnGrab" Content="单拍" Width="42" Height="22"
-                                        Margin="4,0,0,0" FontSize="11"
-                                        Click="OnGrabOnce" ToolTip="单次采集（需先连接相机）"/>
-                                <Button x:Name="BtnLive" Content="连拍" Width="42" Height="22"
-                                        Margin="2,0,0,0" FontSize="11"
-                                        Click="OnLiveToggle" ToolTip="连续采集 / 停止连拍"/>
-                                <Separator Margin="4,0"/>
-                                <Button Content="📂" Width="26" Height="22"
-                                        ToolTip="打开本地图像" Click="OnOpenLocalImage"
-                                        FontSize="12" Background="Transparent" BorderThickness="0"
-                                        Foreground="#FF9CDCFE"/>
-                                <Separator Margin="4,0"/>
-                                <Button Content="⊞" Width="26" Height="22"
-                                        ToolTip="适应窗口" Click="OnFitImage"
-                                        Background="Transparent" BorderThickness="0"
-                                        Foreground="#FFDDDDDD"/>
-                                <Button Content="1:1" Width="28" Height="22"
-                                        ToolTip="原始大小" Click="OnActualSize"
-                                        Background="Transparent" BorderThickness="0"
-                                        Foreground="#FFDDDDDD" FontSize="11"/>
-                            </StackPanel>
-                        </DockPanel>
-                    </Border>
+            <!-- ───────────── 中栏：图像预览 + 文件列表 ───────────── -->
+            <Grid Grid.Column="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="4"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
 
-                    <!-- 图像显示控件（含缩放/平移/十字线/ROI/叠加） -->
-                    <controls:ImageViewer x:Name="ImageViewer"/>
-                </DockPanel>
-            </Border>
+                <!-- 图像预览区 -->
+                <Border Grid.Row="0" Style="{StaticResource PanelBorder}">
+                    <DockPanel>
+                        <!-- 标题 + 工具条 -->
+                        <Border DockPanel.Dock="Top" Style="{StaticResource PanelHeader}">
+                            <DockPanel>
+                                <TextBlock Text="图像预览" Style="{StaticResource PanelHeaderText}"
+                                           VerticalAlignment="Center"/>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"
+                                            HorizontalAlignment="Right">
+                                    <Button Content="📂" Width="26" Height="22"
+                                            ToolTip="打开本地图像" Click="OnOpenLocalImage"
+                                            FontSize="12" Background="Transparent" BorderThickness="0"
+                                            Foreground="#FF9CDCFE"/>
+                                    <Separator Margin="4,0"/>
+                                    <Button Content="⊞" Width="26" Height="22"
+                                            ToolTip="适应窗口" Click="OnFitImage"
+                                            Background="Transparent" BorderThickness="0"
+                                            Foreground="#FFDDDDDD"/>
+                                    <Button Content="1:1" Width="28" Height="22"
+                                            ToolTip="原始大小" Click="OnActualSize"
+                                            Background="Transparent" BorderThickness="0"
+                                            Foreground="#FFDDDDDD" FontSize="11"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+
+                        <!-- 图像显示控件 -->
+                        <controls:ImageViewer x:Name="ImageViewer"/>
+                    </DockPanel>
+                </Border>
+
+                <!-- 上|下 分隔条 -->
+                <GridSplitter Grid.Row="1"
+                              Height="4" HorizontalAlignment="Stretch"
+                              Background="#FF555555" Cursor="SizeNS"/>
+
+                <!-- 文件列表区 -->
+                <Border Grid.Row="2" Style="{StaticResource PanelBorder}">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Top" Style="{StaticResource PanelHeader}">
+                            <DockPanel>
+                                <TextBlock Text="图像列表" Style="{StaticResource PanelHeaderText}"/>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"
+                                            HorizontalAlignment="Right">
+                                    <Button Content="打开文件夹" Height="20" FontSize="10"
+                                            Padding="6,0" BorderThickness="0"
+                                            Background="#FF007ACC" Foreground="White"
+                                            Click="OnOpenImageFolder"/>
+                                    <Button Content="清空" Height="20" FontSize="10"
+                                            Padding="6,0" Margin="4,0,0,0" BorderThickness="0"
+                                            Background="#FF3F3F46" Foreground="#FFDDDDDD"
+                                            Click="OnClearFileList"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                        <ListBox x:Name="FileListBox"
+                                 Background="#FF1E1E1E" BorderThickness="0"
+                                 Foreground="#FFDDDDDD" FontSize="11"
+                                 SelectionChanged="OnFileSelectionChanged"
+                                 MouseDoubleClick="OnFileDoubleClick">
+                            <ListBox.Resources>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="Padding" Value="6,4"/>
+                                </Style>
+                            </ListBox.Resources>
+                        </ListBox>
+                    </DockPanel>
+                </Border>
+            </Grid>
 
             <!-- 中|右 分隔条 -->
             <GridSplitter Grid.Column="3"
@@ -370,30 +346,22 @@
                                         Background="#FF2D2D30"
                                         BorderBrush="#FF3F3F46" BorderThickness="0,1,0,1"
                                         Padding="6,4">
-                                    <DockPanel>
-                                        <StackPanel Orientation="Horizontal">
-                                            <Button Content="导出 CSV" Height="22" FontSize="11"
-                                                    Padding="8,0" BorderThickness="0"
-                                                    Background="#FF007ACC" Foreground="White"
-                                                    Click="OnExportResultCsv" Margin="0,0,4,0"/>
-                                            <Button Content="清空统计" Height="22" FontSize="11"
-                                                    Padding="8,0" BorderThickness="0"
-                                                    Background="#FF3F3F46" Foreground="#FFDDDDDD"
-                                                    Click="OnClearResultStats"/>
-                                        </StackPanel>
-                                        <TextBlock x:Name="RecorderStatusText"
-                                                   DockPanel.Dock="Right"
-                                                   Foreground="#FF555555" FontSize="10"
-                                                   VerticalAlignment="Center"
-                                                   HorizontalAlignment="Right"
-                                                   Text="● 未记录"/>
-                                    </DockPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Content="导出 CSV" Height="22" FontSize="11"
+                                                Padding="8,0" BorderThickness="0"
+                                                Background="#FF007ACC" Foreground="White"
+                                                Click="OnExportResultCsv" Margin="0,0,4,0"/>
+                                        <Button Content="清空统计" Height="22" FontSize="11"
+                                                Padding="8,0" BorderThickness="0"
+                                                Background="#FF3F3F46" Foreground="#FFDDDDDD"
+                                                Click="OnClearResultStats"/>
+                                    </StackPanel>
                                 </Border>
 
-                                <!-- 不良分类统计（折叠区） -->
+                                <!-- 缺陷分类统计（折叠区） -->
                                 <Expander DockPanel.Dock="Bottom"
                                           x:Name="DefectStatsExpander"
-                                          Header="不良分类统计"
+                                          Header="缺陷分类统计"
                                           IsExpanded="True"
                                           Background="#FF252526"
                                           Foreground="#FFAAAAAA"
@@ -422,7 +390,7 @@
                                         <GridView>
                                             <GridViewColumn Header="序号"   Width="46"  DisplayMemberBinding="{Binding Sn}"/>
                                             <GridViewColumn Header="时间"   Width="80"  DisplayMemberBinding="{Binding Time}"/>
-                                            <GridViewColumn Header="画面"   Width="72"  DisplayMemberBinding="{Binding ViewName}"/>
+                                            <GridViewColumn Header="文件"   Width="120" DisplayMemberBinding="{Binding FileName}"/>
                                             <GridViewColumn Header="结果"   Width="40">
                                                 <GridViewColumn.CellTemplate>
                                                     <DataTemplate>
@@ -432,8 +400,8 @@
                                                     </DataTemplate>
                                                 </GridViewColumn.CellTemplate>
                                             </GridViewColumn>
-                                            <GridViewColumn Header="缺陷分类" Width="90"  DisplayMemberBinding="{Binding Defect}"/>
-                                            <GridViewColumn Header="耗时ms"  Width="58"  DisplayMemberBinding="{Binding ElapsedMs}"/>
+                                            <GridViewColumn Header="缺陷"  Width="90"  DisplayMemberBinding="{Binding Defect}"/>
+                                            <GridViewColumn Header="耗时ms" Width="58"  DisplayMemberBinding="{Binding ElapsedMs}"/>
                                         </GridView>
                                     </ListView.View>
                                 </ListView>
@@ -441,173 +409,39 @@
                             </DockPanel>
                         </TabItem>
 
-                        <!-- Tab 2: 相机参数 -->
-                        <TabItem Header="相机参数">
+                        <!-- Tab 2: 算法参数 -->
+                        <TabItem Header="算法参数">
                             <DockPanel Background="#FF1E1E1E">
-
-                                <!-- 相机连接栏 -->
-                                <Border DockPanel.Dock="Top"
-                                        Background="#FF2D2D30" Padding="8,6"
-                                        BorderBrush="#FF3F3F46" BorderThickness="0,0,0,1">
-                                    <Grid>
-                                        <Grid.RowDefinitions>
-                                            <RowDefinition Height="Auto"/>
-                                            <RowDefinition Height="5"/>
-                                            <RowDefinition Height="Auto"/>
-                                        </Grid.RowDefinitions>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="8"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-
-                                        <!-- 当前选中相机名称 -->
-                                        <TextBlock Grid.Row="0" Grid.Column="0"
-                                                   x:Name="CamInfoText"
-                                                   Text="请先选择相机" FontSize="11"
-                                                   Foreground="#FFAAAAAA"
-                                                   VerticalAlignment="Center"
-                                                   TextTrimming="CharacterEllipsis"/>
-
-                                        <!-- 连接 / 断开按钮 -->
-                                        <Button Grid.Row="0" Grid.Column="2"
-                                                x:Name="BtnConnect"
-                                                Content="连接" Width="60" Height="24"
-                                                FontSize="11"
-                                                Background="#FF007ACC" Foreground="White"
-                                                BorderThickness="0" Cursor="Hand"
-                                                Click="OnCameraConnect"/>
-
-                                        <!-- 状态指示 -->
-                                        <StackPanel Grid.Row="2" Grid.ColumnSpan="3"
-                                                    Orientation="Horizontal"
-                                                    VerticalAlignment="Center">
-                                            <Ellipse x:Name="CamStatusDot"
-                                                     Width="8" Height="8" Fill="#FF555555"
-                                                     VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                            <TextBlock x:Name="CamStatusText"
-                                                       Text="未连接" FontSize="11"
-                                                       Foreground="#FF888888"/>
-                                        </StackPanel>
-                                    </Grid>
+                                <Border DockPanel.Dock="Top" Background="#FF2D2D30" Padding="4">
+                                    <StackPanel Orientation="Horizontal">
+                                        <ComboBox x:Name="AlgorithmSelector" Width="150" Height="24"
+                                                  FontSize="11" Margin="0,0,4,0"
+                                                  Background="#FF3F3F46" Foreground="#FFDDDDDD"
+                                                  BorderBrush="#FF555555"
+                                                  SelectionChanged="OnAlgorithmSelectionChanged"/>
+                                        <Button Content="刷新算法" Height="24" FontSize="11"
+                                                Padding="8,0" BorderThickness="0"
+                                                Background="#FF3F3F46" Foreground="#FFDDDDDD"
+                                                Click="OnRefreshAlgorithms"/>
+                                    </StackPanel>
                                 </Border>
-
-                                <!-- 参数滑块区（可滚动） -->
                                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                    <StackPanel Margin="8">
-                                        <StackPanel.Resources>
-                                            <Style TargetType="TextBlock">
-                                                <Setter Property="Foreground" Value="#FFAAAAAA"/>
-                                                <Setter Property="FontSize"   Value="11"/>
-                                                <Setter Property="Margin"     Value="0,6,0,2"/>
-                                            </Style>
-                                            <Style TargetType="Slider">
-                                                <Setter Property="Margin" Value="0,0,0,4"/>
-                                            </Style>
-                                        </StackPanel.Resources>
-
-                                        <TextBlock Text="曝光时间 (μs)"/>
-                                        <DockPanel>
-                                            <TextBox x:Name="ExposureBox" DockPanel.Dock="Right"
-                                                     Width="60" Text="10000" FontSize="11"
-                                                     Background="#FF3F3F46" Foreground="#FFDDDDDD"
-                                                     BorderBrush="#FF555555"/>
-                                            <Slider x:Name="ExposureSlider"
-                                                    Minimum="100" Maximum="100000" Value="10000"
-                                                    TickFrequency="1000"
-                                                    ValueChanged="OnExposureChanged"/>
-                                        </DockPanel>
-
-                                        <TextBlock Text="增益 (dB)"/>
-                                        <DockPanel>
-                                            <TextBox x:Name="GainBox" DockPanel.Dock="Right"
-                                                     Width="60" Text="0" FontSize="11"
-                                                     Background="#FF3F3F46" Foreground="#FFDDDDDD"
-                                                     BorderBrush="#FF555555"/>
-                                            <Slider x:Name="GainSlider"
-                                                    Minimum="0" Maximum="24" Value="0"
-                                                    TickFrequency="1"
-                                                    ValueChanged="OnGainChanged"/>
-                                        </DockPanel>
-
-                                        <TextBlock Text="触发频率 (Hz)"/>
-                                        <DockPanel>
-                                            <TextBox x:Name="FreqBox" DockPanel.Dock="Right"
-                                                     Width="60" Text="10" FontSize="11"
-                                                     Background="#FF3F3F46" Foreground="#FFDDDDDD"
-                                                     BorderBrush="#FF555555"/>
-                                            <Slider x:Name="FreqSlider"
-                                                    Minimum="1" Maximum="60" Value="10"
-                                                    TickFrequency="1"
-                                                    ValueChanged="OnFreqChanged"/>
-                                        </DockPanel>
-
-                                        <Separator Margin="0,8" Background="#FF3F3F46"/>
-
-                                        <TextBlock Text="触发模式"/>
-                                        <ComboBox x:Name="TriggerModeBox"
-                                                  Background="#FF3F3F46" Foreground="#FFDDDDDD"
-                                                  BorderBrush="#FF555555" FontSize="11">
-                                            <ComboBoxItem Content="软触发" IsSelected="True"/>
-                                            <ComboBoxItem Content="硬触发"/>
-                                            <ComboBoxItem Content="连续"/>
-                                        </ComboBox>
-
-                                        <TextBlock Text="像素格式"/>
-                                        <ComboBox x:Name="PixelFormatBox"
-                                                  Background="#FF3F3F46" Foreground="#FFDDDDDD"
-                                                  BorderBrush="#FF555555" FontSize="11">
-                                            <ComboBoxItem Content="Mono8" IsSelected="True"/>
-                                            <ComboBoxItem Content="BayerRG8"/>
-                                            <ComboBoxItem Content="RGB8"/>
-                                        </ComboBox>
-
-                                        <Button Content="应用参数" Margin="0,12,0,0"
-                                                Height="28" Background="#FF007ACC"
-                                                Foreground="White" BorderThickness="0"
-                                                Click="OnApplyCameraParams"/>
+                                    <StackPanel x:Name="AlgorithmParamsPanel" Margin="8">
+                                        <TextBlock Text="请先选择算法" Foreground="#FF888888"
+                                                   HorizontalAlignment="Center" Margin="0,20"/>
                                     </StackPanel>
                                 </ScrollViewer>
                             </DockPanel>
                         </TabItem>
 
-                        <!-- Tab 3: 算法加载 -->
-                        <TabItem Header="算法">
-                            <DockPanel Background="#FF1E1E1E">
-                                <Border DockPanel.Dock="Top" Background="#FF2D2D30" Padding="4">
-                                    <StackPanel Orientation="Horizontal">
-                                        <Button Content="＋ 加载算法" Height="24" FontSize="11"
-                                                Background="#FF007ACC" Foreground="White"
-                                                BorderThickness="0" Padding="8,0"
-                                                Click="OnLoadAlgorithm"/>
-                                        <Button Content="✕ 移除" Height="24" FontSize="11"
-                                                Background="#FF8B1A1A" Foreground="White"
-                                                BorderThickness="0" Padding="8,0" Margin="4,0,0,0"
-                                                Click="OnRemoveAlgorithm"/>
-                                    </StackPanel>
-                                </Border>
-                                <ListBox x:Name="AlgorithmList"
-                                         Background="#FF1E1E1E" BorderThickness="0"
-                                         Foreground="#FFDDDDDD" FontSize="11">
-                                    <ListBox.Resources>
-                                        <Style TargetType="ListBoxItem">
-                                            <Setter Property="Padding" Value="6,4"/>
-                                        </Style>
-                                    </ListBox.Resources>
-                                </ListBox>
-                            </DockPanel>
-                        </TabItem>
-
-                        <!-- Tab 4: 日志 (index 3) -->
+                        <!-- Tab 3: 日志 -->
                         <TabItem Header="日志">
                             <DockPanel Background="#FF1E1E1E">
                                 <Border DockPanel.Dock="Top" Background="#FF2D2D30" Padding="4">
-                                    <StackPanel Orientation="Horizontal">
-                                        <Button Content="清空" Height="24" FontSize="11"
-                                                Padding="8,0" BorderThickness="0"
-                                                Background="#FF3F3F46" Foreground="#FFDDDDDD"
-                                                Click="OnClearLog"/>
-                                    </StackPanel>
+                                    <Button Content="清空" Height="24" FontSize="11"
+                                            Padding="8,0" BorderThickness="0"
+                                            Background="#FF3F3F46" Foreground="#FFDDDDDD"
+                                            Click="OnClearLog"/>
                                 </Border>
                                 <ListBox x:Name="LogList"
                                          Background="#FF1E1E1E" BorderThickness="0"
@@ -622,20 +456,10 @@
                             </DockPanel>
                         </TabItem>
 
-                        <!-- Tab 5: 属性 (index 4) — 引擎/画面配置面板 -->
+                        <!-- Tab 4: 属性 -->
                         <TabItem Header="属性">
                             <ContentControl x:Name="PropertiesContent"
                                             Background="#FF1E1E1E"/>
-                        </TabItem>
-
-                        <!-- Tab 6: 引擎配置 (index 5) -->
-                        <TabItem Header="引擎配置">
-                            <panels:EngineSetupPanel x:Name="EngineSetupPanel"/>
-                        </TabItem>
-
-                        <!-- Tab 7: 调试 (index 6) -->
-                        <TabItem Header="调试">
-                            <panels:DebugPanel x:Name="DebugPanel"/>
                         </TabItem>
 
                     </TabControl>

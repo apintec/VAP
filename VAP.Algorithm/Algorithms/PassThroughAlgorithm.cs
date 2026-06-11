@@ -11,6 +11,11 @@ public sealed class PassThroughAlgorithm : IAlgorithm
 {
     public string Name => "透传（始终OK）";
 
+    public void Initialize(Dictionary<string, object> parameters)
+    {
+        // 无需初始化
+    }
+
     public AlgorithmResult Execute(AlgorithmContext context)
         => new()
         {
@@ -18,4 +23,9 @@ public sealed class PassThroughAlgorithm : IAlgorithm
             Score = 1.0,
             Data  = { ["info"] = "pass_through: no check performed" }
         };
+
+    public void Dispose()
+    {
+        // 无需释放
+    }
 }

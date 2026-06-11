@@ -1,10 +1,10 @@
-namespace VAP.Core.Messaging.Messages;
-
-/// <summary>运行状态变更时发布</summary>
-public sealed class RunStateMessage : MessageBase
+namespace VAP.Core.Messaging.Messages
 {
-    public RunStateKind State  { get; init; }
-    public string?      Reason { get; init; }
-}
+    public sealed class RunStateMessage : MessageBase
+    {
+        public RunStateKind State { get; set; }
+        public string Reason { get; set; }
+    }
 
-public enum RunStateKind { Started, SingleRun, Paused, Stopped, DebugMode }
+    public enum RunStateKind { Started, SingleRun, Paused, Stopped, DebugMode }
+}

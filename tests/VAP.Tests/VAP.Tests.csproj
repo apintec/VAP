@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\VAP.Core\VAP.Core.csproj" />
+    <ProjectReference Include="..\..\VAP.Solution\VAP.Solution.csproj" />
   </ItemGroup>
 
 </Project>
