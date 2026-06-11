@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using VAP.Algorithm;
 using VAP.Algorithm.DependencyInjection;
 using VAP.Core.Interfaces;
+using VAP.Core.Messaging;
 using VAP.Solution;
 
 namespace VAP.PluginHost;
@@ -17,6 +18,7 @@ public static class AppHost
     {
         var services = new ServiceCollection();
 
+        services.AddSingleton<IMessageBus>(MessageBus.Default);
         services.AddVapAlgorithm();
         services.AddSingleton<SolutionManager>();
         services.AddSingleton<RecentProjectsManager>();
